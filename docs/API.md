@@ -35,7 +35,14 @@ Erreur :
 | 403 | `account_inactive` | Compte suspendu ou fermé |
 | 404 | `not_found` | Ressource ou route inconnue |
 | 405 | `method_not_allowed` | Mauvaise méthode HTTP |
-| 409 | `conflict` | Conflit (ex. doublon) |
+| 409 | `conflict` | Conflit |
+| 409 | `account_exists` | E-mail ou téléphone déjà utilisé par un compte vérifié |
+| 401 | `invalid_credentials` | Identifiant ou mot de passe incorrect |
+| 403 | `contact_unverified` | Identifiant pas encore vérifié |
+| 422 | `otp_invalid` | Code faux, expiré ou déjà utilisé |
+| 422 | `otp_locked` | 5 essais épuisés, demander un nouveau code |
+| 429 | `otp_cooldown` | Nouveau code demandé trop tôt (`Retry-After`) |
+| 429 | `otp_limit_reached` | Trop de codes en une heure |
 | 422 | `validation_failed` | Données invalides |
 | 429 | `too_many_requests` | Limite de requêtes atteinte (en-tête `Retry-After`) |
 | 500 | `server_error` | Erreur interne (détails seulement en mode debug) |
@@ -57,7 +64,25 @@ Erreur métier spécifique : `throw new ApiException('Message.', 'code_metier', 
 ## Limites de requêtes
 
 - `api` : 120 requêtes/minute par utilisateur (ou par IP si non connecté).
-- `auth` : 10/minute par IP et 5/minute par identifiant (connexion, inscription, OTP).
+- `auth-send` (inscription, connexion par mot de passe, envoi de code) : 10/minute par IP et 5/minute par identifiant.
+- `auth-verify` (vérification de code) : 20/minute par IP. Chaque code accepte en plus 5 essais au maximum.
+
+## Codes à usage unique (OTP)
+
+- 6 chiffres, valables 10 minutes, 5 essais maximum, un seul code actif par usage.
+- 60 secondes minimum entre deux envois, 5 envois maximum par heure et par destinataire.
+- Jamais stockés en clair (empreinte HMAC).
+- Envoi par SMS si l'identifiant est un téléphone, par e-mail sinon. En développement, le SMS est écrit dans `storage/logs/laravel.log` et le code est aussi renvoyé dans le champ `dev_code` (environnement `local` uniquement).
+- Les demandes de code (`otp/resend`, `login/otp`, `password/forgot`) répondent toujours la même chose, que le compte existe ou non.
+
+## Parcours d'authentification
+
+1. **Inscription** : `POST /auth/register` → compte créé sans jeton, code envoyé (SMS en priorité).
+2. **Vérification** : `POST /auth/verify` → identifiant vérifié, niveau de confiance 2, jeton délivré.
+3. **Connexion** : `POST /auth/login` (mot de passe) ou `POST /auth/login/otp` puis `POST /auth/login/otp/verify` (code).
+4. **Mot de passe oublié** : `POST /auth/password/forgot` puis `POST /auth/password/reset` → toutes les sessions sont fermées.
+
+Le champ `identifier` accepte un e-mail ou un téléphone (`0812345678`, `+243 81 234 56 78`…). `device_name` nomme l'appareil (ex. « Chrome sur Android »). Un jeton est valable 30 jours.
 
 ## Endpoints disponibles
 
@@ -67,6 +92,19 @@ Erreur métier spécifique : `throw new ApiException('Message.', 'code_metier', 
 | GET | `/api/v1/geo/communes?district=` | public | 24 communes de Kinshasa |
 | GET | `/api/v1/geo/communes/{slug}/quartiers` | public | Quartiers d'une commune |
 | GET | `/api/v1/me` | connecté | Utilisateur courant, profils, permissions |
+| POST | `/api/v1/auth/register` | public | Inscription : `first_name`, `last_name`, `phone` et/ou `email`, `password` (facultatif), `profiles[]`, `terms` |
+| POST | `/api/v1/auth/verify` | public | Vérifie le code d'inscription : `identifier`, `code`, `device_name` → jeton |
+| POST | `/api/v1/auth/otp/resend` | public | Renvoi d'un code : `identifier`, `purpose` (`verification`, `login`, `password_reset`) |
+| POST | `/api/v1/auth/login` | public | Connexion : `identifier`, `password`, `device_name` → jeton |
+| POST | `/api/v1/auth/login/otp` | public | Demande un code de connexion : `identifier` |
+| POST | `/api/v1/auth/login/otp/verify` | public | Connexion par code : `identifier`, `code`, `device_name` → jeton |
+| POST | `/api/v1/auth/password/forgot` | public | Demande un code de réinitialisation : `identifier` |
+| POST | `/api/v1/auth/password/reset` | public | `identifier`, `code`, `password`, `password_confirmation` |
+| POST | `/api/v1/auth/logout` | connecté | Ferme la session courante |
+| GET | `/api/v1/auth/sessions` | connecté | Appareils connectés (`current` = celui-ci) |
+| DELETE | `/api/v1/auth/sessions/{id}` | connecté | Déconnecte un appareil |
+| DELETE | `/api/v1/auth/sessions` | connecté | Déconnecte tous les autres appareils |
+| GET | `/api/v1/auth/login-history` | connecté | 50 dernières connexions (réussies et échouées) |
 
 ## Rôles et permissions
 
