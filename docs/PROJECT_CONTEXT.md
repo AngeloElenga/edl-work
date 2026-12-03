@@ -23,7 +23,7 @@ Développement : **développeur solo**, de façon séquentielle, un module à la
 |---|---|---|
 | Backend / API | Laravel 13, PHP 8.3+ | `apps/api` |
 | Base de données | **MySQL 8** | via WampServer en local |
-| Authentification API | Laravel Sanctum (cookies sécurisés pour le web, jetons pour le mobile) | `apps/api` |
+| Authentification API | Laravel Sanctum, jetons (web via BFF Next.js en cookie httpOnly, mobile en stockage sécurisé) | `apps/api` |
 | Rôles et permissions | spatie/laravel-permission | `apps/api` |
 | Cache et files d'attente | Redis (plus tard ; driver `database` en local au départ) | — |
 | Temps réel | Laravel Reverb (plus tard) | — |
@@ -220,7 +220,7 @@ Besoin → règles métier → données → migrations → modèles → validati
 | Élément | État |
 |---|---|
 | `apps/web` | Existe. Next.js 16 avec écrans d'aperçu (public, auth, candidat, recruteur, admin) sur **données fictives** (`lib/*-demo.ts`). Client API dans `lib/api/`. Audits dans `apps/web/docs/`. |
-| `apps/api` | Laravel 13 installé. `.env` configuré : MySQL `edl_work`, locale `fr`, Sanctum pour `localhost:3000`. Dates stockées en UTC, affichées en heure de Kinshasa. |
+| `apps/api` | Socle en place : `/api/v1`, format JSON commun (`docs/API.md`), table `users` EDL (EDL-ID, téléphone E.164, niveaux de confiance), rôles et permissions, 24 communes de Kinshasa, journal d'audit, traductions françaises, tests. Base MySQL InnoDB `edl_work`, tests sur `edl_work_test`. |
 | `apps/mobile` | Plus tard. |
 | Base de données | MySQL via WampServer, pas encore créée. |
 | Dépôt Git racine | À initialiser. |
@@ -230,6 +230,46 @@ Besoin → règles métier → données → migrations → modèles → validati
 - `ApplicationStatus` à 7 valeurs → à aligner sur les 9 étapes du §5.1.
 - `Job` sans devise, niveau d'études ni tous les types de contrat.
 - `Interview` sans créneaux, confirmation, compte rendu ni évaluation.
+
+---
+
+## 7 bis. Structure cible du frontend `apps/web`
+
+État actuel : un seul fichier `app/[...path]/page.tsx` aiguille toutes les URL vers des composants très longs (≈ 240 Ko de code compacté), alimentés par des données fictives. **Ce n'est pas une base professionnelle.**
+
+Décision : la refonte se fait **au moment où l'on branche le frontend sur l'API du module A**, pas avant. Chaque page est alors réécrite une fois, directement sur les vrais types de l'API, au lieu d'être restructurée sur des données fictives puis réécrite. Modèle de référence : `B:\online-sales-platform`.
+
+```text
+apps/web/
+├── app/
+│   ├── (public)/            # accueil, emplois, emplois/[slug], entreprises, formations, services, a-propos, contact, legal/[doc]
+│   ├── (auth)/              # connexion, inscription, verification, mot-de-passe-oublie, reinitialisation
+│   ├── candidat/            # tableau-de-bord, profil, candidatures, entretiens, offres-sauvegardees, parametres
+│   ├── recruteur/           # tableau-de-bord, entreprise, offres, offres/nouvelle, offres/[id], candidatures, entretiens, equipe, parametres
+│   ├── admin/               # tableau-de-bord, utilisateurs, entreprises, moderation, signalements, roles, journal
+│   ├── bff/                 # proxy serveur vers Laravel (session/[action], [...path]) : cookies httpOnly
+│   ├── layout.tsx, not-found.tsx, error.tsx, loading.tsx
+├── components/
+│   ├── ui/                  # composants shadcn de base
+│   ├── layout/              # header, footer, menus, sélecteur de commune
+│   ├── providers/           # auth, langue, devise, économie de données
+│   ├── auth/  jobs/  applications/  interviews/  organizations/
+│   ├── candidate/  recruiter/  admin/
+│   ├── maps/                # cartes et sélection de position (GPS)
+│   ├── ai/                  # assistants IA (rédaction d'offre, lecture de CV, correspondance)
+│   └── forms/
+├── hooks/                   # use-auth, use-geolocation, use-debounce…
+├── lib/
+│   ├── api/                 # client + un fichier par domaine (auth, jobs, applications…)
+│   ├── server/              # appels Laravel côté serveur uniquement
+│   ├── types/               # types alignés sur les ressources de l'API
+│   ├── geo.ts, format.ts, i18n.ts, utils.ts
+├── locales/                 # fr.json (puis en.json, ln.json)
+├── proxy.ts                 # redirections rapides selon la session (la sécurité reste dans Laravel)
+└── tests/
+```
+
+Règles : une page = un fichier `page.tsx` court qui assemble des composants ; un composant par fichier, code lisible (pas de lignes compactées) ; aucune donnée fictive dans les pages branchées sur l'API ; URL en français.
 
 ---
 
@@ -243,4 +283,7 @@ Besoin → règles métier → données → migrations → modèles → validati
 | 2026-12-03 | Pipeline de candidature à 9 étapes conformément au §B.3. |
 | 2026-12-03 | Monorepo `edl-work` : `apps/api`, `apps/web`, `apps/mobile`, `docs/`. |
 | 2026-12-03 | **GPS** intégré au projet dès la Phase 1 (§5.3). |
+| 2026-12-03 | Refonte de `apps/web` sur le modèle d'online-sales-platform, faite lors du branchement sur l'API du module A (§7 bis). |
+| 2026-12-03 | Authentification : jetons Sanctum pour web et mobile ; côté web, jeton gardé dans un cookie httpOnly par la couche serveur Next.js (BFF), pas d'appel direct du navigateur vers Laravel. |
+| 2026-12-03 | Moteur MySQL forcé en **InnoDB** (transactions, clés étrangères). |
 | 2026-12-03 | **IA** intégrée de façon transversale, dès la Phase 1 (§5.4), humain toujours décideur. |

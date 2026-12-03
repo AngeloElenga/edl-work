@@ -1,0 +1,46 @@
+<?php
+
+namespace App\Http\Resources;
+
+use App\Enums\PlatformRole;
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
+
+/**
+ * Vue complète de l'utilisateur connecté, réservée à lui-même.
+ *
+ * @mixin \App\Models\User
+ */
+class CurrentUserResource extends JsonResource
+{
+    public function toArray(Request $request): array
+    {
+        $roles = $this->getRoleNames();
+
+        return [
+            'id' => $this->public_id,
+            'edl_id' => $this->edl_id,
+            'first_name' => $this->first_name,
+            'last_name' => $this->last_name,
+            'full_name' => $this->full_name,
+            'email' => $this->email,
+            'phone' => $this->phone,
+            'email_verified' => $this->email_verified_at !== null,
+            'phone_verified' => $this->phone_verified_at !== null,
+            'status' => $this->status->value,
+            'trust_level' => [
+                'level' => $this->trust_level->value,
+                'label' => $this->trust_level->label(),
+            ],
+            'locale' => $this->locale,
+            'profiles' => $roles
+                ->filter(fn (string $role) => in_array($role, PlatformRole::values(PlatformRole::selfAssignable()), true))
+                ->values(),
+            'staff_roles' => $roles
+                ->filter(fn (string $role) => in_array($role, PlatformRole::values(PlatformRole::staff()), true))
+                ->values(),
+            'permissions' => $this->getAllPermissions()->pluck('name')->values(),
+            'created_at' => $this->created_at?->toIso8601String(),
+        ];
+    }
+}
