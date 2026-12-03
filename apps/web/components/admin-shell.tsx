@@ -1,0 +1,21 @@
+import Link from 'next/link'
+import { ArrowLeft, BookOpen, BriefcaseBusiness, Building2, ClipboardList, FileText, Flag, FolderTree, LayoutDashboard, Menu, ScrollText, Settings, ShieldCheck, UserCog, UsersRound, Wrench } from 'lucide-react'
+import { Logo } from '@/components/site-shell'
+import { canViewAdminSection } from '@/lib/admin-demo'
+
+export const adminGroups = [
+  { label: 'VUE D’ENSEMBLE', links: [{ label: 'Tableau de bord', href: '/admin/dashboard', icon: LayoutDashboard }] },
+  { label: 'PLATEFORME', links: [
+    { label: 'Utilisateurs', href: '/admin/users', icon: UsersRound }, { label: 'Organisations', href: '/admin/organizations', icon: Building2 }, { label: 'Offres d’emploi', href: '/admin/jobs', icon: BriefcaseBusiness }, { label: 'Candidatures', href: '/admin/applications', icon: FileText }, { label: 'Formations', href: '/admin/skills', icon: BookOpen }, { label: 'Services', href: '/admin/services', icon: Wrench }, { label: 'Catégories', href: '/admin/categories', icon: FolderTree }, { label: 'Signalements', href: '/admin/reports', icon: Flag },
+  ] },
+  { label: 'ADMINISTRATION', links: [
+    { label: 'Rôles', href: '/admin/roles', icon: UserCog }, { label: 'Permissions', href: '/admin/permissions', icon: ShieldCheck }, { label: 'Journal d’audit', href: '/admin/audit-logs', icon: ScrollText }, { label: 'Paramètres', href: '/admin/settings', icon: Settings },
+  ] },
+]
+
+function Navigation({ current }: { current: string }) {
+  return <nav aria-label="Navigation administrateur" className="flex flex-col gap-7">{adminGroups.map(group => <div key={group.label}><p className="px-3 text-xs font-bold tracking-wider text-muted-foreground">{group.label}</p><div className="mt-3 flex flex-col gap-1">{group.links.filter(link => canViewAdminSection(link.href.split('/').pop() || '')).map(({ label, href, icon: Icon }) => <Link key={href} href={href} aria-current={current === href || current.startsWith(`${href}/`) ? 'page' : undefined} className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-muted-foreground hover:bg-secondary hover:text-primary aria-[current=page]:bg-secondary aria-[current=page]:font-semibold aria-[current=page]:text-primary"><Icon size={18}/>{label}</Link>)}</div></div>)}<Link href="/" className="flex items-center gap-3 border-t border-border px-3 pt-5 text-sm font-medium text-muted-foreground hover:text-primary"><ArrowLeft size={18}/> Retour au site</Link></nav>
+}
+export function AdminShell({ current, title, children }: { current: string; title: string; children: React.ReactNode }) {
+  return <div className="min-h-screen bg-background lg:flex"><aside className="hidden min-h-screen w-64 shrink-0 border-r border-border bg-card px-5 py-6 lg:block"><div className="px-2"><Logo/></div><div className="mt-9"><Navigation current={current}/></div></aside><div className="min-w-0 flex-1"><header className="flex h-20 items-center justify-between gap-4 border-b border-border bg-card px-5 sm:px-8"><div className="flex min-w-0 items-center gap-3"><details className="relative lg:hidden"><summary aria-label="Ouvrir la navigation administrateur" className="flex size-10 cursor-pointer list-none items-center justify-center rounded-lg border border-border"><Menu size={20}/></summary><div className="absolute left-0 top-12 z-50 max-h-[75vh] w-64 overflow-y-auto rounded-xl border border-border bg-card p-4 shadow-xl"><Navigation current={current}/></div></details><div className="min-w-0"><p className="hidden text-xs text-muted-foreground sm:block">Administration / {title}</p><p className="truncate text-sm font-bold">{title}</p></div></div><div className="flex shrink-0 items-center gap-2"><span className="flex size-9 items-center justify-center rounded-lg bg-secondary text-primary"><ClipboardList size={18}/></span><span className="hidden text-sm font-semibold sm:block">Mode aperçu</span></div></header><main className="mx-auto max-w-7xl px-5 py-7 sm:px-8 sm:py-10"><div className="rounded-xl border border-border bg-secondary px-4 py-3 text-sm leading-6 text-foreground"><strong>Aperçu de démonstration.</strong> Données fictives et accès non authentifié. Les simulations ne sont pas enregistrées ; les autorisations réelles seront appliquées par Laravel.</div>{children}</main></div></div>
+}
