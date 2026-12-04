@@ -9,7 +9,11 @@ use App\Models\Application;
 use App\Models\JobOffer;
 use App\Models\User;
 use Illuminate\Database\UniqueConstraintViolationException;
+use App\Enums\OrganizationRole;
+use App\Notifications\ApplicationReceivedNotification;
+use App\Notifications\ApplicationStatusChangedNotification;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 
 /**
  * Candidatures et pipeline de recrutement (cahier §B.2, §B.3).
@@ -41,7 +45,7 @@ class ApplicationService
         }
 
         try {
-            return DB::transaction(function () use ($job, $candidate, $data) {
+            $application = DB::transaction(function () use ($job, $candidate, $data) {
                 $application = $job->applications()->create([
                     'user_id' => $candidate->id,
                     'resume_id' => $data['resume_id'] ?? null,
@@ -66,9 +70,16 @@ class ApplicationService
         } catch (UniqueConstraintViolationException) {
             throw new ApiException('Vous avez déjà postulé à cette offre.', 'already_applied', 409);
         }
+
+        Notification::send(
+            $job->organization->usersWithRole(OrganizationRole::Recruiter),
+            new ApplicationReceivedNotification($application->load('jobOffer', 'candidate')),
+        );
+
+        return $application;
     }
 
-    public function changeStatus(Application $application, User $recruiter, ApplicationStatus $to, ?string $comment = null): Application
+    public function changeStatus(Application $application, User $recruiter, ApplicationStatus $to, ?string $comment = null, bool $notify = true): Application
     {
         $from = $application->status;
 
@@ -84,7 +95,7 @@ class ApplicationService
             return $application;
         }
 
-        return DB::transaction(function () use ($application, $recruiter, $from, $to, $comment) {
+        DB::transaction(function () use ($application, $recruiter, $from, $to, $comment) {
             $application->forceFill(['status' => $to, 'status_changed_at' => now()])->save();
             $application->history()->create([
                 'from_status' => $from,
@@ -92,9 +103,14 @@ class ApplicationService
                 'changed_by' => $recruiter->id,
                 'comment' => $comment,
             ]);
-
-            return $application;
         });
+
+        if ($notify) {
+            $application->loadMissing('candidate', 'jobOffer.organization');
+            $application->candidate->notify(new ApplicationStatusChangedNotification($application, $to));
+        }
+
+        return $application;
     }
 
     public function withdraw(Application $application, User $candidate): Application

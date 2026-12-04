@@ -30,6 +30,7 @@ use App\Http\Controllers\Api\V1\Me\ConsentController;
 use App\Http\Controllers\Api\V1\Me\ContactController;
 use App\Http\Controllers\Api\V1\Me\EducationController;
 use App\Http\Controllers\Api\V1\Me\ExperienceController;
+use App\Http\Controllers\Api\V1\Me\NotificationController;
 use App\Http\Controllers\Api\V1\Me\ProfileController;
 use App\Http\Controllers\Api\V1\Me\SkillController;
 use App\Http\Controllers\Api\V1\MeController;
@@ -134,6 +135,14 @@ Route::prefix('v1')->name('v1.')->group(function () {
                 ->whereIn('type', ['email', 'phone'])->middleware('throttle:auth-send')->name('contacts.request');
             Route::post('contacts/{type}/verify', [ContactController::class, 'verify'])
                 ->whereIn('type', ['email', 'phone'])->middleware('throttle:auth-verify')->name('contacts.verify');
+
+            Route::get('notifications', [NotificationController::class, 'index'])->name('notifications.index');
+            Route::get('notifications/unread-count', [NotificationController::class, 'unreadCount'])->name('notifications.unread');
+            Route::post('notifications/read-all', [NotificationController::class, 'markAllRead'])->name('notifications.read-all');
+            Route::post('notifications/{notification}/read', [NotificationController::class, 'markRead'])->whereUuid('notification')->name('notifications.read');
+            Route::delete('notifications/{notification}', [NotificationController::class, 'destroy'])->whereUuid('notification')->name('notifications.destroy');
+            Route::get('notification-preferences', [NotificationController::class, 'preferences'])->name('notification-preferences');
+            Route::put('notification-preferences', [NotificationController::class, 'updatePreferences'])->name('notification-preferences.update');
 
             Route::get('organizations', [OrganizationController::class, 'mine'])->name('organizations');
             Route::get('invitations', [InvitationController::class, 'mine'])->name('invitations');

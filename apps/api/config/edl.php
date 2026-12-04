@@ -2,6 +2,9 @@
 
 return [
 
+    // Adresse du site Next.js : liens dans les e-mails.
+    'frontend_url' => env('FRONTEND_URL', 'http://localhost:3000'),
+
     'auth' => [
         // Durée de vie d'un jeton de connexion (un appareil).
         'token_ttl_days' => (int) env('EDL_TOKEN_TTL_DAYS', 30),

@@ -176,6 +176,17 @@ class Organization extends Model
         return $this->roleOf($user)?->atLeast($minimum) ?? false;
     }
 
+    /** Utilisateurs ayant au moins le rôle donné (ex. toute l'équipe de recrutement). */
+    public function usersWithRole(OrganizationRole $minimum)
+    {
+        $roles = array_map(
+            fn (OrganizationRole $role) => $role->value,
+            array_filter(OrganizationRole::cases(), fn (OrganizationRole $role) => $role->atLeast($minimum)),
+        );
+
+        return User::whereIn('id', $this->memberships()->whereIn('role', $roles)->select('user_id'))->get();
+    }
+
     public function isActive(): bool
     {
         return $this->status === self::STATUS_ACTIVE;

@@ -200,6 +200,12 @@ Le champ `identifier` accepte un e-mail ou un téléphone (`0812345678`, `+243 8
 | POST | `/api/v1/me/interviews/{id}/other-slots` | candidat | `message` : demander d'autres créneaux |
 | POST | `/api/v1/me/interviews/{id}/cancel` | candidat | `reason` |
 | GET | `/api/v1/me/interviews/{id}/qr` | candidat | QR de check-in (`token`, valable 2 min, à actualiser) |
+| GET | `/api/v1/me/notifications?unread=&category=` | connecté | Cloche : notifications paginées, `meta.unread` |
+| GET | `/api/v1/me/notifications/unread-count` | connecté | Nombre de non lues |
+| POST | `/api/v1/me/notifications/{id}/read` | connecté | Marquer lue |
+| POST | `/api/v1/me/notifications/read-all` | connecté | Tout marquer comme lu |
+| DELETE | `/api/v1/me/notifications/{id}` | connecté | Supprimer |
+| GET / PUT | `/api/v1/me/notification-preferences` | connecté | E-mail et SMS par catégorie : `preferences[]` = `{category, channel, enabled}` |
 | GET | `/api/v1/features` | public | Fonctionnalités ouvertes pour le visiteur ou l'utilisateur connecté (`{"jobs": true, "skills": false, …}`) |
 | * | `/api/v1/admin/*` | équipe EDL + double authentification | Administration |
 | GET | `/api/v1/admin/features` | permission `features.manage` | Tous les interrupteurs, leur état et le nombre de comptes pilotes |
@@ -231,6 +237,13 @@ Le champ `identifier` accepte un e-mail ou un téléphone (`0812345678`, `+243 8
 - Le lien de visioconférence n'est montré au candidat qu'après confirmation. Le compte rendu, la note et la recommandation restent internes.
 - QR de check-in : jeton signé par le serveur, valable 2 minutes, délivré seulement d'une heure avant à une heure après le début. Le scan vérifie la signature, l'expiration, l'organisation du recruteur et l'horaire ; un seul check-in par entretien ; journal d'audit. Interrupteur `interview_qr_checkin`.
 - Rappels automatiques au candidat la veille (24 h) et 2 h avant : `php artisan interviews:remind`, lancé toutes les 15 minutes par le planificateur. Envoi sur l'e-mail vérifié, et par SMS si l'interrupteur `notify_sms` est ouvert.
+
+## Notifications
+
+- Toujours enregistrées dans l'application (cloche, historique, lu / non lu). Chaque notification a une catégorie, un titre, un texte et un `link` : le chemin de la page à ouvrir dans le frontend.
+- E-mail et SMS en plus, selon les préférences de chacun et uniquement vers des coordonnées vérifiées ; SMS seulement si l'interrupteur `notify_sms` est ouvert.
+- Catégories : `applications`, `interviews`, `organizations`, `security` (toujours active), `news` (exige aussi le consentement `marketing`). Par défaut : e-mail pour candidatures et organisations, e-mail + SMS pour entretiens et sécurité, rien pour les actualités.
+- Événements actuels : nouvelle candidature (équipe de recrutement), changement d'étape (candidat, sans les commentaires internes), entretiens (proposé, confirmé, annulé, rappels), invitation à une organisation, résultat de vérification.
 
 ## Interrupteurs de fonctionnalités
 

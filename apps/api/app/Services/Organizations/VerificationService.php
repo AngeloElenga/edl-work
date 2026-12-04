@@ -11,7 +11,10 @@ use App\Models\Organization;
 use App\Models\OrganizationDocument;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
+use App\Enums\OrganizationRole;
+use App\Notifications\OrganizationVerificationNotification;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 
 /**
  * Vérification des organisations (cahier §2.3 niveau 5, §A.4).
@@ -87,6 +90,7 @@ class VerificationService
         });
 
         $this->audit->log('organization.verified', $organization, $agent, newValues: ['level' => $organization->verification_level?->value], reason: $note);
+        Notification::send($organization->usersWithRole(OrganizationRole::Admin), new OrganizationVerificationNotification($organization, true));
 
         return $organization;
     }
@@ -101,6 +105,7 @@ class VerificationService
         ])->save();
 
         $this->audit->log('organization.verification_rejected', $organization, $agent, reason: $reason);
+        Notification::send($organization->usersWithRole(OrganizationRole::Admin), new OrganizationVerificationNotification($organization, false));
 
         return $organization;
     }

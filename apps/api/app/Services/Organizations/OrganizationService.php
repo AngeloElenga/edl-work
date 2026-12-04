@@ -75,6 +75,10 @@ class OrganizationService
         Notification::route($identifier->isEmail() ? 'mail' : 'sms', $identifier->value)
             ->notify(new OrganizationInvitationNotification($organization, $inviter, $role));
 
+        // Déjà inscrit avec cette coordonnée vérifiée : l'invitation apparaît aussi dans sa cloche.
+        $existing = User::where($identifier->column(), $identifier->value)->whereNotNull($identifier->verifiedColumn())->first();
+        $existing?->notify(new \App\Notifications\OrganizationInvitationReceivedNotification($invitation->load('organization')));
+
         return $invitation;
     }
 

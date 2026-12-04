@@ -62,7 +62,8 @@ class InterviewService
             $this->replaceSlots($interview, $data['slots']);
 
             if ($application->status->stage() < ApplicationStatus::InterviewScheduled->stage()) {
-                $this->applications->changeStatus($application, $recruiter, ApplicationStatus::InterviewScheduled, 'Entretien proposé');
+                // Le candidat reçoit déjà le message « entretien proposé ».
+                $this->applications->changeStatus($application, $recruiter, ApplicationStatus::InterviewScheduled, 'Entretien proposé', notify: false);
             }
 
             return $interview;
@@ -222,7 +223,7 @@ class InterviewService
             $application = $interview->application;
 
             if ($application->status === ApplicationStatus::InterviewScheduled) {
-                $this->applications->changeStatus($application, $recruiter, ApplicationStatus::InterviewDone, 'Compte rendu d’entretien enregistré');
+                $this->applications->changeStatus($application, $recruiter, ApplicationStatus::InterviewDone, 'Compte rendu d’entretien enregistré', notify: false);
             }
         });
 

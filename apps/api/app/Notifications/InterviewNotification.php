@@ -2,17 +2,13 @@
 
 namespace App\Notifications;
 
+use App\Enums\NotificationCategory;
 use App\Models\Interview;
-use App\Notifications\Channels\SmsChannel;
-use App\Services\Features\Features;
-use Illuminate\Notifications\Messages\MailMessage;
-use Illuminate\Notifications\Notification;
 
 /**
  * Messages au candidat sur ses entretiens : créneaux proposés, confirmation, annulation, rappels.
- * Envoyés sur ses coordonnées vérifiées (SMS seulement si l'interrupteur notify_sms est ouvert).
  */
-class InterviewNotification extends Notification
+class InterviewNotification extends EdlNotification
 {
     public const PROPOSED = 'proposed';
 
@@ -27,37 +23,12 @@ class InterviewNotification extends Notification
         public readonly string $event,
     ) {}
 
-    public function via(object $notifiable): array
+    public function category(): NotificationCategory
     {
-        $channels = [];
-
-        if ($notifiable->routeNotificationFor('mail')) {
-            $channels[] = 'mail';
-        }
-
-        if ($notifiable->routeNotificationFor('sms') && app(Features::class)->enabled('notify_sms', $notifiable)) {
-            $channels[] = SmsChannel::class;
-        }
-
-        return $channels;
+        return NotificationCategory::Interviews;
     }
 
-    public function toMail(object $notifiable): MailMessage
-    {
-        return (new MailMessage)
-            ->subject($this->subject())
-            ->greeting('Bonjour '.$notifiable->first_name.',')
-            ->line($this->text())
-            ->line('Retrouvez les détails dans votre espace EDL, rubrique « Mes entretiens ».')
-            ->salutation('L’équipe Electronic Digital Lab');
-    }
-
-    public function toSms(object $notifiable): string
-    {
-        return 'EDL : '.$this->text();
-    }
-
-    private function subject(): string
+    public function title(): string
     {
         return match ($this->event) {
             self::PROPOSED => 'Entretien proposé : '.$this->jobTitle(),
@@ -67,7 +38,7 @@ class InterviewNotification extends Notification
         };
     }
 
-    private function text(): string
+    public function body(): string
     {
         $organization = $this->interview->organization->name;
         $when = $this->interview->scheduled_at?->timezone('Africa/Kinshasa')->format('d/m/Y à H\hi');
@@ -78,6 +49,16 @@ class InterviewNotification extends Notification
             self::CANCELLED => "Votre entretien avec {$organization} a été annulé.",
             default => "Rappel : entretien avec {$organization} le {$when}. Présentez votre QR code EDL à l’accueil.",
         };
+    }
+
+    public function link(): ?string
+    {
+        return '/candidat/entretiens/'.$this->interview->public_id;
+    }
+
+    public function meta(): array
+    {
+        return ['interview_id' => $this->interview->public_id, 'event' => $this->event];
     }
 
     private function jobTitle(): string
