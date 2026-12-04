@@ -1,6 +1,18 @@
 <?php
 
 use App\Http\Controllers\Api\V1\Admin\FeatureFlagController;
+use App\Http\Controllers\Api\V1\Admin\JobModerationController;
+use App\Http\Controllers\Api\V1\Jobs\ApplicationController;
+use App\Http\Controllers\Api\V1\Jobs\ApplicationReviewController;
+use App\Http\Controllers\Api\V1\Jobs\JobController;
+use App\Http\Controllers\Api\V1\Jobs\JobManageController;
+use App\Http\Controllers\Api\V1\Jobs\ResumeController;
+use App\Http\Controllers\Api\V1\Admin\OrganizationAdminController;
+use App\Http\Controllers\Api\V1\Organizations\DocumentController;
+use App\Http\Controllers\Api\V1\Organizations\InvitationController;
+use App\Http\Controllers\Api\V1\Organizations\MemberController;
+use App\Http\Controllers\Api\V1\Organizations\OrganizationController;
+use App\Http\Controllers\Api\V1\Organizations\OrganizationLogoController;
 use App\Http\Controllers\Api\V1\Auth\LoginController;
 use App\Http\Controllers\Api\V1\Auth\OtpController;
 use App\Http\Controllers\Api\V1\Auth\PasswordResetController;
@@ -80,6 +92,17 @@ Route::prefix('v1')->name('v1.')->group(function () {
     Route::get('profiles/{edlId}', PublicProfileController::class)->middleware('feature:public_profiles')->name('profiles.show');
     Route::get('skills', [SkillController::class, 'search'])->name('skills.search');
 
+    // EDL Jobs : recherche publique
+    Route::middleware('feature:jobs')->group(function () {
+        Route::get('jobs', [JobController::class, 'index'])->name('jobs.index');
+        Route::get('jobs/{slug}', [JobController::class, 'show'])->where('slug', '[a-z0-9\-]+')->name('jobs.show');
+        Route::get('job-categories', [JobController::class, 'categories'])->name('jobs.categories');
+    });
+
+    // Annuaire public des organisations
+    Route::get('organizations', [OrganizationController::class, 'index'])->name('organizations.index');
+    Route::get('organizations/{slug}', [OrganizationController::class, 'show'])->where('slug', '[a-z0-9\-]+')->name('organizations.show');
+
     // Authentifié : l'utilisateur et ses propres données
     Route::middleware(['auth:sanctum', 'active'])->group(function () {
         Route::get('me', MeController::class)->name('me');
@@ -109,6 +132,71 @@ Route::prefix('v1')->name('v1.')->group(function () {
                 ->whereIn('type', ['email', 'phone'])->middleware('throttle:auth-send')->name('contacts.request');
             Route::post('contacts/{type}/verify', [ContactController::class, 'verify'])
                 ->whereIn('type', ['email', 'phone'])->middleware('throttle:auth-verify')->name('contacts.verify');
+
+            Route::get('organizations', [OrganizationController::class, 'mine'])->name('organizations');
+            Route::get('invitations', [InvitationController::class, 'mine'])->name('invitations');
+            Route::post('invitations/{invitation}/accept', [InvitationController::class, 'accept'])->whereNumber('invitation')->name('invitations.accept');
+            Route::post('invitations/{invitation}/decline', [InvitationController::class, 'decline'])->whereNumber('invitation')->name('invitations.decline');
+        });
+
+        // EDL Jobs : candidat
+        Route::middleware('feature:jobs')->group(function () {
+            Route::post('jobs/{job}/apply', [ApplicationController::class, 'apply'])->whereUuid('job')->name('jobs.apply');
+            Route::post('jobs/{job}/save', [ApplicationController::class, 'save'])->whereUuid('job')->name('jobs.save');
+            Route::delete('jobs/{job}/save', [ApplicationController::class, 'unsave'])->whereUuid('job')->name('jobs.unsave');
+
+            Route::get('me/applications', [ApplicationController::class, 'index'])->name('me.applications.index');
+            Route::get('me/applications/{application:public_id}', [ApplicationController::class, 'show'])->name('me.applications.show');
+            Route::post('me/applications/{application:public_id}/withdraw', [ApplicationController::class, 'withdraw'])->name('me.applications.withdraw');
+            Route::get('me/saved-jobs', [ApplicationController::class, 'saved'])->name('me.saved-jobs');
+
+            Route::get('me/resumes', [ResumeController::class, 'index'])->name('me.resumes.index');
+            Route::post('me/resumes', [ResumeController::class, 'store'])->name('me.resumes.store');
+            Route::post('me/resumes/{resume}/default', [ResumeController::class, 'makeDefault'])->whereNumber('resume')->name('me.resumes.default');
+            Route::get('me/resumes/{resume}', [ResumeController::class, 'download'])->whereNumber('resume')->name('me.resumes.download');
+            Route::delete('me/resumes/{resume}', [ResumeController::class, 'destroy'])->whereNumber('resume')->name('me.resumes.destroy');
+
+            // EDL Jobs : équipe de recrutement
+            Route::get('organizations/{organization:public_id}/jobs', [JobManageController::class, 'index'])->name('organizations.jobs.index');
+            Route::post('organizations/{organization:public_id}/jobs', [JobManageController::class, 'store'])->name('organizations.jobs.store');
+            Route::prefix('manage/jobs/{job:public_id}')->name('manage.jobs.')->group(function () {
+                Route::get('/', [JobManageController::class, 'show'])->name('show');
+                Route::put('/', [JobManageController::class, 'update'])->name('update');
+                Route::delete('/', [JobManageController::class, 'destroy'])->name('destroy');
+                Route::post('publish', [JobManageController::class, 'publish'])->name('publish');
+                Route::post('close', [JobManageController::class, 'close'])->name('close');
+                Route::get('applications', [ApplicationReviewController::class, 'index'])->name('applications');
+                Route::get('board', [ApplicationReviewController::class, 'board'])->name('board');
+            });
+            Route::get('manage/applications/{application:public_id}', [ApplicationReviewController::class, 'show'])->name('manage.applications.show');
+            Route::put('manage/applications/{application:public_id}/status', [ApplicationReviewController::class, 'updateStatus'])->name('manage.applications.status');
+            Route::get('manage/applications/{application:public_id}/resume', [ApplicationReviewController::class, 'resume'])->name('manage.applications.resume');
+        });
+
+        // Gestion d'une organisation par ses membres (identifiant public UUID)
+        Route::post('organizations', [OrganizationController::class, 'store'])->name('organizations.store');
+        Route::prefix('organizations/{organization:public_id}')->name('organizations.')->group(function () {
+            Route::get('manage', [OrganizationController::class, 'internal'])->name('internal');
+            Route::put('/', [OrganizationController::class, 'update'])->name('update');
+            Route::delete('/', [OrganizationController::class, 'destroy'])->name('destroy');
+            Route::post('logo', [OrganizationLogoController::class, 'store'])->name('logo.store');
+            Route::delete('logo', [OrganizationLogoController::class, 'destroy'])->name('logo.destroy');
+
+            Route::get('members', [MemberController::class, 'index'])->name('members.index');
+            Route::put('members/{user}', [MemberController::class, 'update'])->whereUuid('user')->name('members.update');
+            Route::delete('members/{user}', [MemberController::class, 'destroy'])->whereUuid('user')->name('members.destroy');
+            Route::delete('membership', [MemberController::class, 'leave'])->name('leave');
+            Route::post('transfer-ownership', [MemberController::class, 'transferOwnership'])->name('transfer');
+
+            Route::get('invitations', [InvitationController::class, 'index'])->name('invitations.index');
+            Route::post('invitations', [InvitationController::class, 'store'])->middleware('throttle:auth-send')->name('invitations.store');
+            Route::delete('invitations/{invitation}', [InvitationController::class, 'destroy'])->whereNumber('invitation')->name('invitations.destroy');
+
+            Route::get('documents', [DocumentController::class, 'index'])->name('documents.index');
+            Route::post('documents', [DocumentController::class, 'store'])->name('documents.store');
+            Route::get('documents/{document}', [DocumentController::class, 'download'])->whereNumber('document')->name('documents.download');
+            Route::delete('documents/{document}', [DocumentController::class, 'destroy'])->whereNumber('document')->name('documents.destroy');
+            Route::post('verification', [DocumentController::class, 'requestVerification'])->name('verification.request');
         });
     });
 
@@ -116,6 +204,23 @@ Route::prefix('v1')->name('v1.')->group(function () {
     // Les modules d'administration (utilisateurs, modération, audit…) viendront ici.
     Route::prefix('admin')->name('admin.')->middleware(['auth:sanctum', 'active', 'staff'])->group(function () {
         Route::get('overview', fn () => \App\Http\Responses\ApiResponse::success(['status' => 'ok']))->name('overview');
+
+        Route::middleware('can:organizations.verify')->prefix('organizations')->name('organizations.')->group(function () {
+            Route::get('verifications', [OrganizationAdminController::class, 'verificationQueue'])->name('verifications');
+            Route::get('{organization:public_id}', [OrganizationAdminController::class, 'show'])->whereUuid('organization')->name('show');
+            Route::post('{organization:public_id}/verification/approve', [OrganizationAdminController::class, 'approve'])->whereUuid('organization')->name('approve');
+            Route::post('{organization:public_id}/verification/reject', [OrganizationAdminController::class, 'reject'])->whereUuid('organization')->name('reject');
+        });
+
+        Route::middleware('can:jobs.moderate')->prefix('jobs/{job:public_id}')->name('jobs.')->group(function () {
+            Route::post('suspend', [JobModerationController::class, 'suspend'])->name('suspend');
+            Route::post('restore', [JobModerationController::class, 'restore'])->name('restore');
+        });
+
+        Route::middleware('can:organizations.manage')->prefix('organizations/{organization:public_id}')->name('organizations.')->group(function () {
+            Route::post('suspend', [OrganizationAdminController::class, 'suspend'])->name('suspend');
+            Route::post('reactivate', [OrganizationAdminController::class, 'reactivate'])->name('reactivate');
+        });
 
         Route::middleware('can:features.manage')->prefix('features')->name('features.')->group(function () {
             Route::get('/', [FeatureFlagController::class, 'index'])->name('index');

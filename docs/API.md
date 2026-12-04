@@ -51,6 +51,15 @@ Erreur :
 | 422 | `already_verified` | Coordonnée déjà vérifiée sur ce compte |
 | 422 | `consent_required` | Consentement obligatoire ou manquant pour cette action |
 | 403 | `feature_disabled` | Fonctionnalité coupée par un interrupteur |
+| 422 | `owner_protected` | Action impossible sur le propriétaire (transférer d'abord) |
+| 409 | `already_member` | Déjà membre de l'organisation |
+| 422 | `documents_missing` | Justificatifs manquants pour la vérification (`errors.documents`) |
+| 409 | `verification_pending` | Vérification déjà en cours |
+| 422 | `job_closed` | L'offre n'accepte plus de candidatures |
+| 409 | `already_applied` | Déjà postulé à cette offre |
+| 422 | `application_withdrawn` / `application_final` | Candidature retirée ou terminée |
+| 422 | `job_suspended` | Offre suspendue par la modération |
+| 409 | `resume_in_use` | CV joint à une candidature en cours |
 | 422 | `validation_failed` | Données invalides |
 | 429 | `too_many_requests` | Limite de requêtes atteinte (en-tête `Retry-After`) |
 | 500 | `server_error` | Erreur interne (détails seulement en mode debug) |
@@ -130,12 +139,73 @@ Le champ `identifier` accepte un e-mail ou un téléphone (`0812345678`, `+243 8
 | POST | `/api/v1/me/contacts/{email\|phone}/request` | connecté | `value` → code envoyé sur la nouvelle coordonnée |
 | POST | `/api/v1/me/contacts/{email\|phone}/verify` | connecté | `value`, `code` → coordonnée enregistrée et vérifiée |
 | GET | `/api/v1/profiles/{edl_id}` | public | Profil d'une personne, filtré selon sa visibilité et le visiteur |
+| GET | `/api/v1/organizations?q=&sector=&commune_id=&type=&verified=` | public | Annuaire paginé (vérifiées d'abord) |
+| GET | `/api/v1/organizations/{slug}` | public | Fiche publique (sans RCCM/ID NAT/NIF) |
+| POST | `/api/v1/organizations` | connecté | Création : `name`, `type` (`company`, `training_organization`), `registration_type` (`registered`, `informal`)… ; le créateur devient propriétaire |
+| GET | `/api/v1/me/organizations` | connecté | Mes organisations et mon rôle |
+| GET | `/api/v1/organizations/{id}/manage` | membres, agents de vérification | Vue interne (identifiants légaux, état de vérification, mon rôle) |
+| PUT / DELETE | `/api/v1/organizations/{id}` | administrateur / propriétaire | Modification ; suppression avec `name_confirmation` |
+| POST / DELETE | `/api/v1/organizations/{id}/logo` | administrateur | Logo |
+| GET | `/api/v1/organizations/{id}/members` | membres | Membres et rôles |
+| PUT / DELETE | `/api/v1/organizations/{id}/members/{user_id}` | administrateur | Changer le rôle, retirer |
+| DELETE | `/api/v1/organizations/{id}/membership` | membre | Quitter (pas le propriétaire) |
+| POST | `/api/v1/organizations/{id}/transfer-ownership` | propriétaire | `user_id` d'un membre |
+| GET / POST | `/api/v1/organizations/{id}/invitations` | administrateur | Invitations en attente ; inviter par `identifier` (e-mail ou téléphone) et `role` |
+| DELETE | `/api/v1/organizations/{id}/invitations/{inv}` | administrateur | Annuler |
+| GET | `/api/v1/me/invitations` | connecté | Invitations reçues sur mes coordonnées vérifiées |
+| POST | `/api/v1/me/invitations/{inv}/accept` ou `/decline` | invité | Accepter ou refuser |
+| GET / POST | `/api/v1/organizations/{id}/documents` | administrateur | Justificatifs (`type`, `file` : pdf, jpg, png, 5 Mo) sur disque privé |
+| GET / DELETE | `/api/v1/organizations/{id}/documents/{doc}` | administrateur, agents | Téléchargement protégé ; suppression avant examen |
+| POST | `/api/v1/organizations/{id}/verification` | administrateur | Demande de vérification |
+| GET | `/api/v1/admin/organizations/verifications?status=` | `organizations.verify` | File des vérifications |
+| GET | `/api/v1/admin/organizations/{id}` | `organizations.verify` | Dossier : organisation et justificatifs |
+| POST | `/api/v1/admin/organizations/{id}/verification/approve` ou `/reject` | `organizations.verify` | `note` ; refus avec `reason` (visible par l'organisation) |
+| POST | `/api/v1/admin/organizations/{id}/suspend` ou `/reactivate` | `organizations.manage` | `reason` obligatoire |
+| GET | `/api/v1/jobs` | public | Recherche : `q`, `category_id`, `contract_type`, `workplace_type`, `education_level`, `commune_id`, `organization` (slug), `salary_min` + `currency`, `lat` + `lng` + `radius_km` (autour de moi), `sort` (`recent`, `distance`, `deadline`) |
+| GET | `/api/v1/jobs/{slug}` | public | Détail ; si connecté : `saved`, `applied` |
+| GET | `/api/v1/job-categories` | public | Catégories d'emploi |
+| GET / POST | `/api/v1/organizations/{id}/jobs` | recruteur+ | Offres de l'organisation (tous états) ; création en brouillon |
+| GET / PUT / DELETE | `/api/v1/manage/jobs/{id}` | recruteur+ | Détail interne, modification, suppression (brouillon sans candidature) |
+| POST | `/api/v1/manage/jobs/{id}/publish` ou `/close` | recruteur+ | Publier, clôturer |
+| GET | `/api/v1/manage/jobs/{id}/applications?status=` | recruteur+ | Candidatures reçues (profil, CV, réponses, historique) |
+| GET | `/api/v1/manage/jobs/{id}/board` | recruteur+ | Nombre de candidatures par étape (Kanban) |
+| GET | `/api/v1/manage/applications/{id}` | recruteur+ | Candidature |
+| PUT | `/api/v1/manage/applications/{id}/status` | recruteur+ | `status` (9 étapes), `comment` interne |
+| GET | `/api/v1/manage/applications/{id}/resume` | recruteur+ | Téléchargement protégé du CV |
+| POST | `/api/v1/jobs/{id}/apply` | connecté | `resume_id`, `cover_letter`, `answers[]` |
+| POST / DELETE | `/api/v1/jobs/{id}/save` | connecté | Sauvegarder / retirer |
+| GET | `/api/v1/me/applications` | connecté | Mes candidatures |
+| GET | `/api/v1/me/applications/{id}` | connecté | Détail et étapes franchies |
+| POST | `/api/v1/me/applications/{id}/withdraw` | connecté | Retirer |
+| GET | `/api/v1/me/saved-jobs` | connecté | Offres sauvegardées |
+| GET / POST | `/api/v1/me/resumes` | connecté | Mes CV (pdf, doc, docx, 5 Mo, 5 au plus) |
+| POST | `/api/v1/me/resumes/{id}/default` | connecté | CV par défaut |
+| GET / DELETE | `/api/v1/me/resumes/{id}` | connecté | Télécharger, supprimer (impossible s'il est joint à une candidature en cours) |
+| POST | `/api/v1/admin/jobs/{id}/suspend` ou `/restore` | `jobs.moderate` | Modération motivée |
 | GET | `/api/v1/features` | public | Fonctionnalités ouvertes pour le visiteur ou l'utilisateur connecté (`{"jobs": true, "skills": false, …}`) |
 | * | `/api/v1/admin/*` | équipe EDL + double authentification | Administration |
 | GET | `/api/v1/admin/features` | permission `features.manage` | Tous les interrupteurs, leur état et le nombre de comptes pilotes |
 | PUT | `/api/v1/admin/features/{clé}` | `features.manage` | `mode` (`off`, `pilot`, `on`), `reason` (obligatoire, inscrit au journal d'audit) |
 | GET / POST | `/api/v1/admin/features/{clé}/pilot` | `features.manage` | Comptes pilotes ; ajout par `edl_id` |
 | DELETE | `/api/v1/admin/features/{clé}/pilot/{edl_id}` | `features.manage` | Retire un compte du pilote |
+
+## Organisations
+
+- Types : entreprise ou organisme de formation. Statut : **immatriculée** (RCCM, ID NAT) ou **activité non immatriculée** (indépendants, petites structures).
+- Rôles internes : `owner` (un seul, se transmet), `admin`, `recruiter`, `member`. Seul le propriétaire nomme des administrateurs ; un administrateur ne modifie pas un autre administrateur.
+- Invitation par e-mail ou téléphone ; acceptée uniquement depuis le compte dont cette coordonnée est **vérifiée**. Valable 14 jours.
+- Vérification : badge « Entreprise immatriculée vérifiée » (RCCM + ID NAT exigés) ou « Activité vérifiée » (preuve d'activité). Une activité non immatriculée n'obtient jamais le premier badge. Modifier le nom ou les identifiants légaux retire la vérification.
+- Justificatifs : disque privé, jamais d'URL publique, téléchargement réservé aux administrateurs de l'organisation et aux agents de vérification.
+- Une organisation suspendue disparaît de l'annuaire et ne peut plus être modifiée.
+
+## EDL Jobs
+
+- Offre : brouillon → publiée → clôturée (réouverture possible). Une offre disparaît des recherches à sa date limite, si elle est clôturée ou suspendue, ou si son organisation est suspendue.
+- Salaire indicatif en USD ou CDF, avec période (mois, jour, heure, mission) ; peut être masqué au public.
+- Questions personnalisées (10 au plus), obligatoires ou non ; la question est enregistrée avec la réponse.
+- Recherche « autour de moi » : distance à vol d'oiseau (Haversine), rayon de 0,5 à 100 km, tri par distance. Interrupteur `geo_radius_search`.
+- Pipeline : `new`, `preselected`, `assessment`, `interview_scheduled`, `interview_done`, `final_selection`, `offer`, `hired`, `rejected`/`closed`, plus `withdrawn` (candidat uniquement). Chaque changement est historisé avec son auteur et un commentaire interne que le candidat ne voit pas.
+- Postuler partage avec l'organisation les coordonnées **vérifiées** du candidat et son profil professionnel. Une candidature par offre ; impossible de postuler à sa propre organisation.
 
 ## Interrupteurs de fonctionnalités
 

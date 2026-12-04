@@ -160,6 +160,29 @@ class User extends Authenticatable
         return $this->hasMany(Consent::class);
     }
 
+    public function organizations(): BelongsToMany
+    {
+        return $this->belongsToMany(Organization::class, 'organization_members')
+            ->using(OrganizationMember::class)
+            ->withPivot(['id', 'role'])
+            ->withTimestamps();
+    }
+
+    public function resumes(): HasMany
+    {
+        return $this->hasMany(Resume::class)->orderByDesc('is_default')->latest('id');
+    }
+
+    public function applications(): HasMany
+    {
+        return $this->hasMany(Application::class);
+    }
+
+    public function savedJobs(): BelongsToMany
+    {
+        return $this->belongsToMany(JobOffer::class, 'saved_jobs')->withTimestamps();
+    }
+
     public function hasTwoFactorEnabled(): bool
     {
         return $this->two_factor_confirmed_at !== null && $this->two_factor_secret !== null;

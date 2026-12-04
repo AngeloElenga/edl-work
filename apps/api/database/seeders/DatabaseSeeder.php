@@ -13,6 +13,7 @@ class DatabaseSeeder extends Seeder
         $this->call([
             RolesAndPermissionsSeeder::class,
             KinshasaCommunesSeeder::class,
+            JobCategorySeeder::class,
         ]);
 
         // Comptes de développement uniquement.

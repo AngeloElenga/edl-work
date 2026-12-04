@@ -20,6 +20,33 @@ return [
         'recovery_codes' => 8,
     ],
 
+    'organizations' => [
+        'max_per_user' => 5,
+        'invitation_ttl_days' => 14,
+        'logo_max_kb' => 2048,
+        'document_max_kb' => 5120,
+        'sectors' => [
+            'agriculture' => 'Agriculture et élevage',
+            'administration' => 'Administration publique',
+            'btp' => 'Construction et BTP',
+            'commerce' => 'Commerce et distribution',
+            'education' => 'Éducation et formation',
+            'energie' => 'Énergie et eau',
+            'finance' => 'Banque, finance et assurance',
+            'hotellerie' => 'Hôtellerie et restauration',
+            'industrie' => 'Industrie et production',
+            'informatique' => 'Informatique et numérique',
+            'medias' => 'Médias et communication',
+            'mines' => 'Mines et hydrocarbures',
+            'ong' => 'ONG et organisations internationales',
+            'sante' => 'Santé',
+            'services' => 'Services aux entreprises',
+            'telecoms' => 'Télécommunications',
+            'transport' => 'Transport et logistique',
+            'autre' => 'Autre secteur',
+        ],
+    ],
+
     'profile' => [
         'avatar_max_kb' => 2048,
     ],
