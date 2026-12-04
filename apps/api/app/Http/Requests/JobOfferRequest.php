@@ -35,8 +35,9 @@ class JobOfferRequest extends FormRequest
 
             'salary_min' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:1000000000'],
             'salary_max' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:1000000000', 'gte:salary_min'],
-            'salary_currency' => ['sometimes', 'nullable', 'required_with:salary_min,salary_max', Rule::enum(Currency::class)],
-            'salary_period' => ['sometimes', 'nullable', 'required_with:salary_min,salary_max', Rule::enum(SalaryPeriod::class)],
+            // Sans « sometimes » : un salaire envoyé sans devise ni période est refusé.
+            'salary_currency' => ['nullable', 'required_with:salary_min,salary_max', Rule::enum(Currency::class)],
+            'salary_period' => ['nullable', 'required_with:salary_min,salary_max', Rule::enum(SalaryPeriod::class)],
             'salary_visible' => ['sometimes', 'boolean'],
 
             'positions_count' => ['sometimes', 'integer', 'min:1', 'max:1000'],
@@ -54,6 +55,15 @@ class JobOfferRequest extends FormRequest
             'skills' => ['sometimes', 'array', 'max:20'],
             'skills.*.name' => ['required', 'string', 'min:2', 'max:100'],
             'skills.*.required' => ['sometimes', 'boolean'],
+        ];
+    }
+
+    public function messages(): array
+    {
+        return [
+            'application_deadline.after_or_equal' => 'La date limite ne peut pas être dans le passé.',
+            'salary_currency.required_with' => 'Précisez la devise du salaire (USD ou CDF).',
+            'salary_period.required_with' => 'Précisez la période du salaire (mois, jour, heure ou mission).',
         ];
     }
 
