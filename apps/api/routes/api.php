@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Controllers\Api\V1\Admin;
+use App\Http\Controllers\Api\V1\ReportController;
 use App\Http\Controllers\Api\V1\Admin\FeatureFlagController;
 use App\Http\Controllers\Api\V1\Admin\JobModerationController;
 use App\Http\Controllers\Api\V1\Jobs\ApplicationController;
@@ -109,6 +111,9 @@ Route::prefix('v1')->name('v1.')->group(function () {
     // Authentifié : l'utilisateur et ses propres données
     Route::middleware(['auth:sanctum', 'active'])->group(function () {
         Route::get('me', MeController::class)->name('me');
+
+        // Signalements par les utilisateurs (10 par 24 h, contrôlé dans le contrôleur).
+        Route::post('reports', [ReportController::class, 'store'])->middleware('throttle:10,1')->name('reports.store');
 
         Route::prefix('me')->name('me.')->group(function () {
             Route::get('profile', [ProfileController::class, 'show'])->name('profile.show');
@@ -234,9 +239,28 @@ Route::prefix('v1')->name('v1.')->group(function () {
     });
 
     // Administration : équipe EDL avec double authentification activée.
-    // Les modules d'administration (utilisateurs, modération, audit…) viendront ici.
     Route::prefix('admin')->name('admin.')->middleware(['auth:sanctum', 'active', 'staff'])->group(function () {
-        Route::get('overview', fn () => \App\Http\Responses\ApiResponse::success(['status' => 'ok']))->name('overview');
+        Route::get('overview', Admin\DashboardController::class)->name('overview');
+
+        Route::prefix('users')->name('users.')->group(function () {
+            Route::middleware('can:users.view')->group(function () {
+                Route::get('/', [Admin\UserAdminController::class, 'index'])->name('index');
+                Route::get('{user:public_id}', [Admin\UserAdminController::class, 'show'])->whereUuid('user')->name('show');
+            });
+            Route::middleware('can:users.manage')->group(function () {
+                Route::post('{user:public_id}/suspend', [Admin\UserAdminController::class, 'suspend'])->whereUuid('user')->name('suspend');
+                Route::post('{user:public_id}/reactivate', [Admin\UserAdminController::class, 'reactivate'])->whereUuid('user')->name('reactivate');
+            });
+            Route::put('{user:public_id}/staff-roles', [Admin\UserAdminController::class, 'updateStaffRoles'])
+                ->whereUuid('user')->middleware('can:roles.manage')->name('staff-roles');
+        });
+
+        Route::middleware('can:reports.handle')->prefix('reports')->name('reports.')->group(function () {
+            Route::get('/', [Admin\ReportAdminController::class, 'index'])->name('index');
+            Route::post('{report}/handle', [Admin\ReportAdminController::class, 'handle'])->whereNumber('report')->name('handle');
+        });
+
+        Route::get('audit-logs', [Admin\AuditLogController::class, 'index'])->middleware('can:audit.view')->name('audit-logs');
 
         Route::middleware('can:organizations.verify')->prefix('organizations')->name('organizations.')->group(function () {
             Route::get('verifications', [OrganizationAdminController::class, 'verificationQueue'])->name('verifications');

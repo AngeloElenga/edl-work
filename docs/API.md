@@ -274,6 +274,26 @@ Jamais publiés : date de naissance, position GPS précise, coordonnées non vé
 
 Types : `terms`, `privacy` (obligatoires, enregistrés à l'inscription avec leur version), `geolocation`, `ai_processing`, `marketing`, `profile_discovery`. Chaque décision ajoute une ligne à l'historique ; rien n'est modifié ni effacé. Changer `EDL_TERMS_VERSION` ou `EDL_PRIVACY_VERSION` oblige chacun à accepter de nouveau.
 
+## Signalements et back-office
+
+**Signaler** (utilisateur connecté) : `POST /reports` avec `subject_type` (`user`, `organization`, `job`), `subject_id` (EDL-ID ou identifiant public ; slug accepté pour organisations et offres), `reason` (`scam`, `fake_profile`, `fake_job`, `payment_requested`, `harassment`, `inappropriate`, `discrimination`, `other`), `description` facultative. 10 signalements par 24 h (429). Un signalement encore ouvert sur le même élément renvoie 409 `already_reported`. On ne peut pas se signaler soi-même (422 `invalid_report`). Le signalé ne connaît jamais l'auteur.
+
+**Administration** (préfixe `/admin`, équipe EDL avec double authentification) :
+
+| Méthode | Route | Permission | Rôle |
+|---|---|---|---|
+| GET | `/admin/overview` | équipe | Indicateurs : utilisateurs, organisations, offres, candidatures (taux d'aboutissement), entretiens, signalements ouverts |
+| GET | `/admin/users?q=&status=&role=` | users.view | Recherche par nom, e-mail, téléphone ou EDL-ID |
+| GET | `/admin/users/{id}` | users.view | Fiche : organisations, 20 dernières connexions, historique des sanctions |
+| POST | `/admin/users/{id}/suspend` | users.manage | `reason` (10 caractères min.) ; révoque tous les jetons. Interdit sur soi-même ; seul un admin suspend un admin |
+| POST | `/admin/users/{id}/reactivate` | users.manage | `reason` |
+| PUT | `/admin/users/{id}/staff-roles` | roles.manage | `roles` (admin, moderator, verification_agent, finance_agent), `reason`. Les rôles fonctionnels sont conservés ; impossible de retirer son propre rôle admin |
+| GET | `/admin/reports?status=open&subject_type=` | reports.handle | File des signalements (plus anciens d'abord), avec le nombre de signalements ouverts sur le même élément |
+| POST | `/admin/reports/{id}/handle` | reports.handle | `decision` (`resolved` ou `dismissed`), `note` |
+| GET | `/admin/audit-logs?action=&actor=&from=&to=` | audit.view | Journal d'audit, `action` filtre par préfixe (ex. `user.`) |
+
+Chaque action d'administration est inscrite au journal d'audit avec son motif.
+
 ## Rôles et permissions
 
 Définis dans `app/Enums/PlatformRole.php` et `app/Enums/Permission.php`, créés par `RolesAndPermissionsSeeder` (idempotent).
