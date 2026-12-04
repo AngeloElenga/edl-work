@@ -69,7 +69,7 @@ class JobManageController extends Controller
         $this->authorize('edit', $job);
 
         if ($job->status === JobStatus::Suspended) {
-            throw new ApiException('Offre suspendue par la modération : contactez l’équipe EDL.', 'job_suspended', 422);
+            throw new ApiException('Offre suspendue par la modération : contactez notre équipe.', 'job_suspended', 422);
         }
 
         DB::transaction(function () use ($request, $job) {

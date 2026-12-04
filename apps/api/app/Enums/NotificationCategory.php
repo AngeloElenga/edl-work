@@ -21,7 +21,7 @@ enum NotificationCategory: string
             self::Interviews => 'Entretiens',
             self::Organizations => 'Mes organisations (invitations, vérification)',
             self::Security => 'Sécurité du compte',
-            self::News => 'Actualités et offres d’EDL',
+            self::News => 'Actualités et offres de la plateforme',
         };
     }
 

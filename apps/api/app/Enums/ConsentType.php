@@ -21,7 +21,7 @@ enum ConsentType: string
             self::Privacy => 'Politique de confidentialité',
             self::Geolocation => 'Utilisation de ma position pour les offres et trajets proches',
             self::AiProcessing => 'Analyse de mon CV et de mon profil par l’intelligence artificielle',
-            self::Marketing => 'Actualités et offres d’EDL',
+            self::Marketing => 'Actualités et offres de la plateforme',
             self::ProfileDiscovery => 'Être proposé aux recruteurs et clients selon mes compétences',
         };
     }

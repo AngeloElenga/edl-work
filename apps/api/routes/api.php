@@ -82,6 +82,7 @@ Route::prefix('v1')->name('v1.')->group(function () {
             Route::delete('sessions', [SessionController::class, 'destroyOthers'])->name('sessions.destroy-others');
             Route::delete('sessions/{session}', [SessionController::class, 'destroy'])->whereNumber('session')->name('sessions.destroy');
             Route::get('login-history', [SessionController::class, 'history'])->name('login-history');
+            Route::put('password', [\App\Http\Controllers\Api\V1\Auth\PasswordController::class, 'update'])->middleware('throttle:auth-verify')->name('password.update');
 
             Route::get('mfa', [TwoFactorController::class, 'show'])->name('mfa.show');
             Route::post('mfa/setup', [TwoFactorController::class, 'setup'])->name('mfa.setup');

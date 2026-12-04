@@ -27,6 +27,6 @@ class VerificationController extends Controller
 
         UserLookup::markVerified($user, $identifier);
 
-        return $responder->respond($user, LoginMethod::Verification, $request, $request->string('device_name')->toString(), 'Compte vérifié. Bienvenue sur EDL.');
+        return $responder->respond($user, LoginMethod::Verification, $request, $request->string('device_name')->toString(), 'Compte vérifié. Bienvenue !');
     }
 }

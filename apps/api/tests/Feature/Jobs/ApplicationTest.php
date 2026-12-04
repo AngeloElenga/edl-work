@@ -155,8 +155,12 @@ class ApplicationTest extends JobTestCase
         $this->apply()->assertCreated();
         $application = $this->application();
 
+        $this->getJson('/api/v1/me/applications?state=active')->assertJsonCount(1, 'data');
         $this->postJson("/api/v1/me/applications/{$application->public_id}/withdraw")->assertOk();
         $this->postJson("/api/v1/me/applications/{$application->public_id}/withdraw")->assertUnprocessable()->assertJsonPath('code', 'application_final');
+        $this->getJson('/api/v1/me/applications?state=active')->assertJsonCount(0, 'data');
+        $this->getJson('/api/v1/me/applications?state=closed')->assertJsonCount(1, 'data');
+        $this->getJson('/api/v1/me/applications?status=withdrawn')->assertJsonCount(1, 'data');
 
         Sanctum::actingAs($this->recruiter);
         $this->putJson("/api/v1/manage/applications/{$application->public_id}/status", ['status' => 'preselected'])

@@ -33,6 +33,7 @@ class CurrentUserResource extends JsonResource
                 'label' => $this->trust_level->label(),
             ],
             'locale' => $this->locale,
+            'has_password' => $this->password !== null,
             'mfa' => [
                 'enabled' => $this->hasTwoFactorEnabled(),
                 'required' => $this->isStaff(),

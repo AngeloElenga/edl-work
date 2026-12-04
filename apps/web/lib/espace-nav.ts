@@ -4,7 +4,7 @@ import type { CurrentUser, FeatureMap, MyOrganization } from '@/lib/types/user'
  * Nom d'icône (et non le composant) : le menu est construit côté serveur puis
  * transmis à un composant client, qui ne peut recevoir que des données simples.
  */
-export type NavIcon = 'dashboard' | 'bell' | 'applications' | 'saved'
+export type NavIcon = 'dashboard' | 'bell' | 'applications' | 'saved' | 'profile' | 'interviews' | 'experiences' | 'education' | 'skills' | 'documents' | 'settings' | 'security'
 
 export type NavItem = { href: string; label: string; icon: NavIcon; exact?: boolean }
 export type NavSection = { title: string; items: NavItem[] }
@@ -21,6 +21,7 @@ export function buildEspaceNav(user: CurrentUser, features: FeatureMap, organiza
       title: 'MON ESPACE',
       items: [
         { href: '/espace', label: 'Tableau de bord', icon: 'dashboard', exact: true },
+        { href: '/espace/profil', label: 'Mon profil', icon: 'profile' },
         { href: '/espace/notifications', label: 'Notifications', icon: 'bell' },
       ],
     },
@@ -32,9 +33,29 @@ export function buildEspaceNav(user: CurrentUser, features: FeatureMap, organiza
       items: [
         { href: '/espace/emploi/candidatures', label: 'Mes candidatures', icon: 'applications' },
         { href: '/espace/emploi/sauvegardes', label: 'Emplois enregistrés', icon: 'saved' },
+        { href: '/espace/emploi/entretiens', label: 'Mes entretiens', icon: 'interviews' },
       ],
     })
   }
+
+  sections.push(
+    {
+      title: 'MON PARCOURS',
+      items: [
+        { href: '/espace/parcours/experiences', label: 'Expériences', icon: 'experiences' },
+        { href: '/espace/parcours/formation', label: 'Formation', icon: 'education' },
+        { href: '/espace/parcours/competences', label: 'Compétences', icon: 'skills' },
+        { href: '/espace/parcours/documents', label: 'Documents & CV', icon: 'documents' },
+      ],
+    },
+    {
+      title: 'COMPTE',
+      items: [
+        { href: '/espace/parametres', label: 'Paramètres', icon: 'settings', exact: true },
+        { href: '/espace/parametres/securite', label: 'Sécurité et connexions', icon: 'security' },
+      ],
+    },
+  )
 
   return sections
 }

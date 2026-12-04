@@ -32,7 +32,7 @@ enum PlatformRole: string
             self::Learner => 'Apprenant',
             self::Provider => 'Prestataire',
             self::Trainer => 'Formateur',
-            self::Admin => 'Administrateur EDL',
+            self::Admin => 'Administrateur',
             self::Moderator => 'Modérateur',
             self::VerificationAgent => 'Agent de vérification',
             self::FinanceAgent => 'Agent financier',

@@ -2,7 +2,7 @@
 
 import * as React from 'react'
 import Link from 'next/link'
-import { Bell, ChevronDown, LayoutDashboard, LogOut } from 'lucide-react'
+import { Bell, ChevronDown, LayoutDashboard, LogOut, Settings, UserRound } from 'lucide-react'
 import { useSession } from '@/components/providers/session-provider'
 import { initials } from '@/lib/format'
 
@@ -28,7 +28,9 @@ export function UserMenu() {
 
   const items = [
     { href: '/espace', label: 'Mon espace', icon: LayoutDashboard },
+    { href: '/espace/profil', label: 'Mon profil', icon: UserRound },
     { href: '/espace/notifications', label: 'Notifications', icon: Bell },
+    { href: '/espace/parametres', label: 'Paramètres', icon: Settings },
   ]
 
   return (

@@ -17,18 +17,18 @@ export default async function EspacePage({ searchParams }: { searchParams: Promi
   const [user, features, { bienvenue }] = await Promise.all([getCurrentUser(), getFeatures(), searchParams])
   if (!user) return null
 
-  const [applications, saved, unread, latest] = await Promise.all([
+  const [applications, active, saved, unread, latest] = await Promise.all([
     features.jobs ? serverApi<Paginated<MyApplication>>('/me/applications') : null,
+    features.jobs ? serverApi<Paginated<MyApplication>>('/me/applications?state=active') : null,
     features.jobs ? serverData<Job[]>('/me/saved-jobs') : null,
     serverData<{ unread: number }>('/me/notifications/unread-count'),
     features.jobs ? serverApi<Paginated<Job>>('/jobs?per_page=2', { auth: false, revalidate: 60 }) : null,
   ])
 
   const all = applications?.data ?? []
-  const inProgress = all.filter((application) => !application.is_final)
   const stats = [
     { label: 'Candidatures envoyées', value: applications?.meta.total ?? 0, icon: FileText, href: '/espace/emploi/candidatures', note: 'Voir mes candidatures' },
-    { label: 'En cours d’examen', value: inProgress.length, icon: Clock3, href: '/espace/emploi/candidatures', note: 'Suivre mes candidatures' },
+    { label: 'En cours d’examen', value: active?.meta.total ?? 0, icon: Clock3, href: '/espace/emploi/candidatures?etat=en-cours', note: 'Suivre mes candidatures' },
     { label: 'Notifications non lues', value: unread?.unread ?? 0, icon: Bell, href: '/espace/notifications', note: 'Voir mes notifications' },
     { label: 'Emplois enregistrés', value: saved?.length ?? 0, icon: Bookmark, href: '/espace/emploi/sauvegardes', note: 'Voir mes favoris' },
   ]

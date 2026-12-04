@@ -15,7 +15,7 @@ class ConsentService
     {
         if ($type->isRequired() && ! $granted) {
             throw new ApiException(
-                'Ce consentement est obligatoire pour utiliser EDL. Pour le retirer, fermez votre compte.',
+                'Ce consentement est obligatoire pour utiliser la plateforme. Pour le retirer, fermez votre compte.',
                 'consent_required',
                 422,
             );

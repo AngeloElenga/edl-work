@@ -92,6 +92,6 @@ class DocumentController extends Controller
         return ApiResponse::success([
             'status' => $organization->verification_status->value,
             'level' => $organization->verification_level?->value,
-        ], 'Demande de vérification envoyée. L’équipe EDL l’examinera.');
+        ], 'Demande de vérification envoyée. Notre équipe l’examinera.');
     }
 }

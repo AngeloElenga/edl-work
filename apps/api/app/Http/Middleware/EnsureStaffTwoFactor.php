@@ -17,7 +17,7 @@ class EnsureStaffTwoFactor
         $user = $request->user();
 
         if ($user === null || ! $user->isStaff()) {
-            throw new ApiException('Espace réservé à l’équipe EDL.', 'forbidden', 403);
+            throw new ApiException('Espace réservé à l’équipe d’administration.', 'forbidden', 403);
         }
 
         if (! $user->hasTwoFactorEnabled()) {

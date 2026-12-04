@@ -49,7 +49,7 @@ class ReportController extends Controller
             ->exists();
 
         if ($duplicate) {
-            throw new ApiException('Vous avez déjà signalé cet élément. L’équipe EDL l’examine.', 'already_reported', 409);
+            throw new ApiException('Vous avez déjà signalé cet élément. Notre équipe l’examine.', 'already_reported', 409);
         }
 
         Report::create([
@@ -60,7 +60,7 @@ class ReportController extends Controller
             'description' => $request->input('description'),
         ]);
 
-        return ApiResponse::created(null, 'Merci. Votre signalement a été transmis à l’équipe EDL.');
+        return ApiResponse::created(null, 'Merci. Votre signalement a été transmis à notre équipe.');
     }
 
     private function findSubject(string $type, string $id): User|Organization|JobOffer

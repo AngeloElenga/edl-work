@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1\Jobs;
 
+use App\Enums\ApplicationStatus;
 use App\Enums\JobStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\ApplicationResource;
@@ -12,6 +13,7 @@ use App\Models\JobOffer;
 use App\Services\Jobs\ApplicationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 /**
  * Côté candidat : postuler, suivre, retirer ; offres sauvegardées.
@@ -41,7 +43,18 @@ class ApplicationController extends Controller
 
     public function index(Request $request): JsonResponse
     {
+        $request->validate([
+            // « active » : candidatures encore en cours ; « closed » : terminées (recruté, refusée, clôturée, retirée).
+            'state' => ['nullable', Rule::in(['active', 'closed'])],
+            'status' => ['nullable', Rule::enum(ApplicationStatus::class)],
+        ]);
+
+        $final = array_map(fn (ApplicationStatus $status) => $status->value, array_filter(ApplicationStatus::cases(), fn (ApplicationStatus $status) => $status->isFinal()));
+
         $applications = $request->user()->applications()
+            ->when($request->input('state') === 'active', fn ($q) => $q->whereNotIn('status', $final))
+            ->when($request->input('state') === 'closed', fn ($q) => $q->whereIn('status', $final))
+            ->when($request->filled('status'), fn ($q) => $q->where('status', $request->string('status')))
             ->with(['jobOffer' => fn ($q) => $q->withTrashed()->with('organization'), 'resume'])
             ->latest('id')
             ->paginate(20);

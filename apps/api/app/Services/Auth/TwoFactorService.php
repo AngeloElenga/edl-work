@@ -63,7 +63,7 @@ class TwoFactorService
     public function disable(User $user, string $code): void
     {
         if ($user->isStaff()) {
-            throw new ApiException('La double authentification est obligatoire pour l’équipe EDL.', 'mfa_required_for_staff', 403);
+            throw new ApiException('La double authentification est obligatoire pour l’équipe d’administration.', 'mfa_required_for_staff', 403);
         }
 
         $this->ensureEnabled($user);

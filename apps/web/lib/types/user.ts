@@ -16,6 +16,7 @@ export type CurrentUser = {
   status: 'active' | 'suspended' | 'closed' | string
   trust_level: { level: number; label: string }
   locale: string | null
+  has_password: boolean
   mfa: { enabled: boolean; required: boolean }
   profiles: ProfileKey[]
   staff_roles: StaffRole[]
