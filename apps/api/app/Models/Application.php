@@ -55,6 +55,11 @@ class Application extends Model
         return $this->belongsTo(Resume::class);
     }
 
+    public function interviews(): HasMany
+    {
+        return $this->hasMany(Interview::class)->latest('id');
+    }
+
     public function history(): HasMany
     {
         return $this->hasMany(ApplicationStatusHistory::class)->orderBy('id');

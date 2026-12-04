@@ -7,6 +7,8 @@ use App\Http\Controllers\Api\V1\Jobs\ApplicationReviewController;
 use App\Http\Controllers\Api\V1\Jobs\JobController;
 use App\Http\Controllers\Api\V1\Jobs\JobManageController;
 use App\Http\Controllers\Api\V1\Jobs\ResumeController;
+use App\Http\Controllers\Api\V1\Jobs\InterviewManageController;
+use App\Http\Controllers\Api\V1\Jobs\MyInterviewController;
 use App\Http\Controllers\Api\V1\Admin\OrganizationAdminController;
 use App\Http\Controllers\Api\V1\Organizations\DocumentController;
 use App\Http\Controllers\Api\V1\Organizations\InvitationController;
@@ -171,6 +173,28 @@ Route::prefix('v1')->name('v1.')->group(function () {
             Route::get('manage/applications/{application:public_id}', [ApplicationReviewController::class, 'show'])->name('manage.applications.show');
             Route::put('manage/applications/{application:public_id}/status', [ApplicationReviewController::class, 'updateStatus'])->name('manage.applications.status');
             Route::get('manage/applications/{application:public_id}/resume', [ApplicationReviewController::class, 'resume'])->name('manage.applications.resume');
+
+            // Entretiens (cahier §B.4)
+            Route::post('manage/applications/{application:public_id}/interviews', [InterviewManageController::class, 'store'])->name('manage.interviews.store');
+            Route::get('organizations/{organization:public_id}/interviews', [InterviewManageController::class, 'index'])->name('organizations.interviews');
+            Route::post('manage/interviews/check-in', [InterviewManageController::class, 'checkIn'])
+                ->middleware(['feature:interview_qr_checkin', 'throttle:auth-verify'])->name('manage.interviews.check-in');
+            Route::prefix('manage/interviews/{interview:public_id}')->name('manage.interviews.')->group(function () {
+                Route::get('/', [InterviewManageController::class, 'show'])->name('show');
+                Route::put('slots', [InterviewManageController::class, 'reschedule'])->name('reschedule');
+                Route::post('cancel', [InterviewManageController::class, 'cancel'])->name('cancel');
+                Route::post('report', [InterviewManageController::class, 'complete'])->name('report');
+                Route::post('no-show', [InterviewManageController::class, 'noShow'])->name('no-show');
+            });
+
+            Route::get('me/interviews', [MyInterviewController::class, 'index'])->name('me.interviews.index');
+            Route::prefix('me/interviews/{interview:public_id}')->name('me.interviews.')->group(function () {
+                Route::get('/', [MyInterviewController::class, 'show'])->name('show');
+                Route::post('confirm', [MyInterviewController::class, 'confirm'])->name('confirm');
+                Route::post('other-slots', [MyInterviewController::class, 'requestOtherSlots'])->name('other-slots');
+                Route::post('cancel', [MyInterviewController::class, 'cancel'])->name('cancel');
+                Route::get('qr', [MyInterviewController::class, 'qr'])->middleware('feature:interview_qr_checkin')->name('qr');
+            });
         });
 
         // Gestion d'une organisation par ses membres (identifiant public UUID)

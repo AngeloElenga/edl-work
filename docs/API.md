@@ -60,6 +60,11 @@ Erreur :
 | 422 | `application_withdrawn` / `application_final` | Candidature retirée ou terminée |
 | 422 | `job_suspended` | Offre suspendue par la modération |
 | 409 | `resume_in_use` | CV joint à une candidature en cours |
+| 409 | `interview_exists` | Un entretien est déjà en cours pour cette candidature |
+| 422 | `qr_invalid` | QR modifié, expiré ou inconnu |
+| 409 | `already_checked_in` | Candidat déjà enregistré |
+| 422 | `check_in_window` | Hors de la plage d'une heure avant/après l'entretien |
+| 422 | `interview_not_started` | Compte rendu avant l'heure de l'entretien |
 | 422 | `validation_failed` | Données invalides |
 | 429 | `too_many_requests` | Limite de requêtes atteinte (en-tête `Retry-After`) |
 | 500 | `server_error` | Erreur interne (détails seulement en mode debug) |
@@ -182,6 +187,19 @@ Le champ `identifier` accepte un e-mail ou un téléphone (`0812345678`, `+243 8
 | POST | `/api/v1/me/resumes/{id}/default` | connecté | CV par défaut |
 | GET / DELETE | `/api/v1/me/resumes/{id}` | connecté | Télécharger, supprimer (impossible s'il est joint à une candidature en cours) |
 | POST | `/api/v1/admin/jobs/{id}/suspend` ou `/restore` | `jobs.moderate` | Modération motivée |
+| POST | `/api/v1/manage/applications/{id}/interviews` | recruteur+ | Proposer : `type` (`in_person`, `video`, `phone`), `slots[]` (1 à 5), `location` ou `video_link`, `duration_minutes`, `instructions` |
+| GET | `/api/v1/organizations/{id}/interviews?from=&to=&status=` | recruteur+ | Calendrier des entretiens |
+| GET | `/api/v1/manage/interviews/{id}` | recruteur+ | Détail, compte rendu |
+| PUT | `/api/v1/manage/interviews/{id}/slots` | recruteur+ | Nouveaux créneaux |
+| POST | `/api/v1/manage/interviews/{id}/cancel` | recruteur+ | `reason` ; le candidat est prévenu |
+| POST | `/api/v1/manage/interviews/check-in` | recruteur+ | Scan du QR : `token` |
+| POST | `/api/v1/manage/interviews/{id}/report` | recruteur+ | `report`, `rating` (1 à 5), `recommendation` (`hire`, `maybe`, `no_hire`) |
+| POST | `/api/v1/manage/interviews/{id}/no-show` | recruteur+ | Candidat absent |
+| GET | `/api/v1/me/interviews` | connecté | Mes entretiens |
+| POST | `/api/v1/me/interviews/{id}/confirm` | candidat | `slot_id` |
+| POST | `/api/v1/me/interviews/{id}/other-slots` | candidat | `message` : demander d'autres créneaux |
+| POST | `/api/v1/me/interviews/{id}/cancel` | candidat | `reason` |
+| GET | `/api/v1/me/interviews/{id}/qr` | candidat | QR de check-in (`token`, valable 2 min, à actualiser) |
 | GET | `/api/v1/features` | public | Fonctionnalités ouvertes pour le visiteur ou l'utilisateur connecté (`{"jobs": true, "skills": false, …}`) |
 | * | `/api/v1/admin/*` | équipe EDL + double authentification | Administration |
 | GET | `/api/v1/admin/features` | permission `features.manage` | Tous les interrupteurs, leur état et le nombre de comptes pilotes |
@@ -206,6 +224,13 @@ Le champ `identifier` accepte un e-mail ou un téléphone (`0812345678`, `+243 8
 - Recherche « autour de moi » : distance à vol d'oiseau (Haversine), rayon de 0,5 à 100 km, tri par distance. Interrupteur `geo_radius_search`.
 - Pipeline : `new`, `preselected`, `assessment`, `interview_scheduled`, `interview_done`, `final_selection`, `offer`, `hired`, `rejected`/`closed`, plus `withdrawn` (candidat uniquement). Chaque changement est historisé avec son auteur et un commentaire interne que le candidat ne voit pas.
 - Postuler partage avec l'organisation les coordonnées **vérifiées** du candidat et son profil professionnel. Une candidature par offre ; impossible de postuler à sa propre organisation.
+
+## Entretiens et check-in QR
+
+- L'entreprise propose 1 à 5 créneaux ; le candidat en confirme un ou demande d'autres créneaux. Proposer un entretien fait passer la candidature à « Entretien programmé » ; le compte rendu la fait passer à « Entretien effectué ».
+- Le lien de visioconférence n'est montré au candidat qu'après confirmation. Le compte rendu, la note et la recommandation restent internes.
+- QR de check-in : jeton signé par le serveur, valable 2 minutes, délivré seulement d'une heure avant à une heure après le début. Le scan vérifie la signature, l'expiration, l'organisation du recruteur et l'horaire ; un seul check-in par entretien ; journal d'audit. Interrupteur `interview_qr_checkin`.
+- Rappels automatiques au candidat la veille (24 h) et 2 h avant : `php artisan interviews:remind`, lancé toutes les 15 minutes par le planificateur. Envoi sur l'e-mail vérifié, et par SMS si l'interrupteur `notify_sms` est ouvert.
 
 ## Interrupteurs de fonctionnalités
 

@@ -6,3 +6,6 @@ use Illuminate\Support\Facades\Artisan;
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
+
+// Rappels d'entretien aux candidats (24 h et 2 h avant).
+\Illuminate\Support\Facades\Schedule::command('interviews:remind')->everyFifteenMinutes()->withoutOverlapping();

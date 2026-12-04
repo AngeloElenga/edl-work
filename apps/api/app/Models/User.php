@@ -183,6 +183,18 @@ class User extends Authenticatable
         return $this->belongsToMany(JobOffer::class, 'saved_jobs')->withTimestamps();
     }
 
+    /** Numéro utilisé par le canal SMS, seulement s'il est vérifié. */
+    public function routeNotificationForSms(): ?string
+    {
+        return $this->phone_verified_at ? $this->phone : null;
+    }
+
+    /** Adresse utilisée par le canal e-mail, seulement si elle est vérifiée. */
+    public function routeNotificationForMail(): ?string
+    {
+        return $this->email_verified_at ? $this->email : null;
+    }
+
     public function hasTwoFactorEnabled(): bool
     {
         return $this->two_factor_confirmed_at !== null && $this->two_factor_secret !== null;
