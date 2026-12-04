@@ -4,7 +4,7 @@ import type { CurrentUser, FeatureMap, MyOrganization } from '@/lib/types/user'
  * Nom d'icône (et non le composant) : le menu est construit côté serveur puis
  * transmis à un composant client, qui ne peut recevoir que des données simples.
  */
-export type NavIcon = 'dashboard' | 'bell' | 'applications' | 'saved' | 'profile' | 'interviews' | 'experiences' | 'education' | 'skills' | 'documents' | 'settings' | 'security'
+export type NavIcon = 'dashboard' | 'bell' | 'applications' | 'saved' | 'profile' | 'interviews' | 'experiences' | 'education' | 'skills' | 'documents' | 'settings' | 'security' | 'organization' | 'plus' | 'invitations'
 
 export type NavItem = { href: string; label: string; icon: NavIcon; exact?: boolean }
 export type NavSection = { title: string; items: NavItem[] }
@@ -37,6 +37,15 @@ export function buildEspaceNav(user: CurrentUser, features: FeatureMap, organiza
       ],
     })
   }
+
+  sections.push({
+    title: 'RECRUTEMENT',
+    items: [
+      ...organizations.map((organization) => ({ href: `/espace/organisations/${organization.id}`, label: organization.name, icon: 'organization' as const })),
+      { href: '/espace/organisations/invitations', label: 'Invitations reçues', icon: 'invitations' },
+      { href: '/espace/organisations/nouvelle', label: organizations.length ? 'Ajouter une organisation' : 'Créer mon entreprise', icon: 'plus' },
+    ],
+  })
 
   sections.push(
     {

@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { Bell, ChevronDown, LayoutDashboard, LogOut, Settings, UserRound } from 'lucide-react'
 import { useSession } from '@/components/providers/session-provider'
 import { initials } from '@/lib/format'
+import { mediaUrl } from '@/lib/media'
 
 export function UserMenu() {
   const { user, logout } = useSession()
@@ -42,7 +43,10 @@ export function UserMenu() {
         aria-haspopup="menu"
         className="flex items-center gap-2 rounded-lg py-1 pl-1 pr-2 text-sm font-semibold hover:bg-secondary"
       >
-        <span className="flex size-9 items-center justify-center rounded-full bg-secondary text-xs font-bold text-primary">{initials(user.full_name)}</span>
+        {user.avatar_url
+          // eslint-disable-next-line @next/next/no-img-element
+          ? <img src={mediaUrl(user.avatar_url)!} alt="" className="size-9 rounded-full object-cover" />
+          : <span className="flex size-9 items-center justify-center rounded-full bg-secondary text-xs font-bold text-primary">{initials(user.full_name)}</span>}
         <span className="hidden max-w-32 truncate sm:inline">{user.first_name}</span>
         <ChevronDown className="size-4 text-muted-foreground" aria-hidden />
       </button>

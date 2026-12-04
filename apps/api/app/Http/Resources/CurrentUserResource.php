@@ -16,6 +16,7 @@ class CurrentUserResource extends JsonResource
     public function toArray(Request $request): array
     {
         $roles = $this->getRoleNames();
+        $this->resource->loadMissing('profile');
 
         return [
             'id' => $this->public_id,
@@ -34,6 +35,7 @@ class CurrentUserResource extends JsonResource
             ],
             'locale' => $this->locale,
             'has_password' => $this->password !== null,
+            'avatar_url' => $this->profile?->avatarUrl(),
             'mfa' => [
                 'enabled' => $this->hasTwoFactorEnabled(),
                 'required' => $this->isStaff(),

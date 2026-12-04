@@ -38,6 +38,8 @@ export function ProfileForm({ profile, communes }: { profile: Profile; communes:
   const [geoMessage, setGeoMessage] = React.useState<string | null>(null)
   const [visibility, setVisibility] = React.useState(profile.visibility)
   const [quartiers, setQuartiers] = React.useState<Quartier[]>([])
+  // Quartier saisi librement quand la liste officielle de la commune n'est pas encore enregistrée.
+  const [quartierName, setQuartierName] = React.useState(profile.location.quartier_id ? '' : (profile.location.quartier ?? ''))
 
   const commune = communes.find((item) => String(item.id) === form.commune_id)
 
@@ -78,6 +80,7 @@ export function ProfileForm({ profile, communes }: { profile: Profile; communes:
         birth_date: form.birth_date || null,
         commune_id: form.commune_id ? Number(form.commune_id) : null,
         quartier_id: form.quartier_id ? Number(form.quartier_id) : null,
+        quartier_name: form.quartier_id || !form.commune_id ? null : quartierName.trim() || null,
         availability: form.availability || null,
         website: form.website || null,
         linkedin_url: form.linkedin_url || null,
@@ -132,12 +135,18 @@ export function ProfileForm({ profile, communes }: { profile: Profile; communes:
               {communes.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
             </Select>
           </Field>
-          <Field label="Quartier" htmlFor="quartier_id" error={err('quartier_id')}>
-            <Select {...fieldProps('quartier_id', err('quartier_id'))} value={form.quartier_id} onChange={update('quartier_id')} disabled={!quartiers.length}>
-              <option value="">{commune ? (quartiers.length ? 'Choisir un quartier' : 'Aucun quartier enregistré') : 'Choisissez d’abord la commune'}</option>
-              {quartiers.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-            </Select>
-          </Field>
+          {quartiers.length > 0 ? (
+            <Field label="Quartier" htmlFor="quartier_id" error={err('quartier_id')}>
+              <Select {...fieldProps('quartier_id', err('quartier_id'))} value={form.quartier_id} onChange={update('quartier_id')}>
+                <option value="">Choisir un quartier</option>
+                {quartiers.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+              </Select>
+            </Field>
+          ) : (
+            <Field label="Quartier" htmlFor="quartier_name" error={err('quartier_name')} hint={commune ? undefined : 'Choisissez d’abord la commune.'}>
+              <Input {...fieldProps('quartier_name', err('quartier_name'))} value={quartierName} onChange={(e) => { setSaved(false); setQuartierName(e.target.value) }} disabled={!commune} maxLength={150} placeholder="Ex. Matonge" />
+            </Field>
+          )}
           <div className="sm:col-span-2">
             <p className="text-sm font-semibold">Position précise (facultative)</p>
             <div className="mt-2 flex flex-wrap items-center gap-2">

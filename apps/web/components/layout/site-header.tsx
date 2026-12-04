@@ -6,6 +6,7 @@ import { LayoutDashboard, Menu } from 'lucide-react'
 import { useSession } from '@/components/providers/session-provider'
 import { ThemeToggle } from '@/components/theme/theme-toggle'
 import { Logo } from './logo'
+import { LogoutButton } from './logout-button'
 import { NotificationBell } from './notification-bell'
 import { UserMenu } from './user-menu'
 
@@ -51,10 +52,11 @@ export function Header() {
               <Link href="/inscription" className="rounded-lg bg-primary px-5 py-3 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90">Créer un compte</Link>
             </div>
           )}
-          <details className="relative lg:hidden">
+          <details className="relative lg:hidden" key={pathname}>
             <summary className="flex size-11 cursor-pointer list-none items-center justify-center rounded-lg border border-border" aria-label="Ouvrir le menu"><Menu size={21} /></summary>
             <nav className="absolute right-0 z-50 mt-3 flex w-56 flex-col gap-1 rounded-xl border border-border bg-card p-3 shadow-xl" aria-label="Navigation mobile">
               {mobileLinks.map((item) => <Link key={item.href} href={item.href} className="rounded-lg px-3 py-2.5 text-sm hover:bg-muted">{item.label}</Link>)}
+              {user && <div className="mt-1 border-t border-border pt-1"><LogoutButton /></div>}
             </nav>
           </details>
         </div>

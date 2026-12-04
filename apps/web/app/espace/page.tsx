@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { ArrowRight, Bell, Bookmark, BriefcaseBusiness, Clock3, FileText, PartyPopper } from 'lucide-react'
+import { ArrowRight, Bell, Bookmark, BriefcaseBusiness, Building2, Clock3, FileText, PartyPopper } from 'lucide-react'
 import { ApplicationStatusBadge } from '@/components/espace/application-status-badge'
 import { JobCard } from '@/components/jobs/job-card'
 import { Alert } from '@/components/ui/alert'
@@ -44,7 +44,10 @@ export default async function EspacePage({ searchParams }: { searchParams: Promi
           <h1 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">Bonjour {user.first_name} <span className="text-primary">!</span></h1>
           <p className="mt-2 text-sm leading-6 text-muted-foreground">Voici ce qui se passe dans votre parcours professionnel.</p>
         </div>
-        <Link href="/emplois" className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground hover:opacity-90"><BriefcaseBusiness size={16} /> Explorer les emplois</Link>
+        <div className="flex flex-wrap gap-2">
+          <Link href="/espace/organisations/nouvelle" className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-3 text-sm font-semibold hover:bg-muted"><Building2 size={16} /> Je recrute</Link>
+          <Link href="/emplois" className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground hover:opacity-90"><BriefcaseBusiness size={16} /> Explorer les emplois</Link>
+        </div>
       </div>
 
       <div className="mt-7 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">

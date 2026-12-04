@@ -17,6 +17,7 @@ export type CurrentUser = {
   trust_level: { level: number; label: string }
   locale: string | null
   has_password: boolean
+  avatar_url: string | null
   mfa: { enabled: boolean; required: boolean }
   profiles: ProfileKey[]
   staff_roles: StaffRole[]
@@ -63,3 +64,34 @@ export type Organization = {
 export type OrganizationRole = 'owner' | 'admin' | 'recruiter' | 'member'
 
 export type MyOrganization = Organization & { my_role: OrganizationRole; my_role_label: string }
+
+export type OrganizationDetail = MyOrganization & {
+  registration_type: string
+  registration_label: string
+  size: string | null
+  legal_name: string | null
+  legal_form: string | null
+  rccm: string | null
+  id_nat: string | null
+  nif: string | null
+  commune_id: number | null
+  quartier_id: number | null
+  status: string
+  verification: { status: 'unverified' | 'pending' | 'verified' | 'rejected'; status_label: string; level: string | null; requested_at: string | null; verified_at: string | null; note: string | null }
+  members_count: number
+  created_at: string | null
+}
+
+export type OrganizationMember = { user_id: string; edl_id: string; full_name: string; avatar_url: string | null; role: OrganizationRole; role_label: string; joined_at: string | null }
+
+export type OrganizationInvitation = {
+  id: number
+  destination: string
+  role: OrganizationRole
+  role_label: string
+  organization?: { id: string; name: string; slug: string; logo_url: string | null }
+  invited_by?: string | null
+  expires_at: string
+}
+
+export type OrganizationDocument = { id: number; type: string; type_label: string; original_name: string; mime_type: string; size: number; status: string; review_note: string | null; uploaded_at: string | null }

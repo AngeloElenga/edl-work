@@ -113,7 +113,7 @@ export function RegisterForm() {
           })}
         </div>
         {err('profiles') && <p role="alert" className="text-sm text-destructive">{err('profiles')}</p>}
-        <p className="text-xs text-muted-foreground">Vous recrutez ? Après l’inscription, créez votre entreprise depuis votre espace.</p>
+        <p className="text-xs text-muted-foreground">Vous recrutez ? Après l’inscription, créez votre entreprise dans Mon espace › Recrutement › « Créer mon entreprise ».</p>
       </fieldset>
 
       <div>

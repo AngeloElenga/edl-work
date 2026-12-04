@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { ArrowUpRight, BadgeCheck, BriefcaseBusiness, MapPin } from 'lucide-react'
 import { formatRelative, formatSalary, initials } from '@/lib/format'
+import { mediaUrl } from '@/lib/media'
 import type { Job } from '@/lib/types/jobs'
 
 export function JobCard({ job }: { job: Job }) {
@@ -12,7 +13,7 @@ export function JobCard({ job }: { job: Job }) {
       <div className="flex items-start justify-between gap-3">
         {job.organization.logo_url ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={job.organization.logo_url} alt="" className="size-12 rounded-xl border border-border bg-card object-contain" loading="lazy" />
+          <img src={mediaUrl(job.organization.logo_url)!} alt="" className="size-12 rounded-xl border border-border bg-card object-contain" loading="lazy" />
         ) : (
           <div className="flex size-12 items-center justify-center rounded-xl bg-secondary text-sm font-bold text-primary">{initials(job.organization.name)}</div>
         )}

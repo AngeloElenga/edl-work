@@ -4,17 +4,18 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import {
   ArrowLeft, Bell, BookOpen, BookmarkCheck, BriefcaseBusiness, CalendarDays, CircleHelp, FileText, GraduationCap,
-  LayoutDashboard, Menu, Settings, ShieldCheck, Sparkles, UserRound, type LucideIcon,
+  Building2, LayoutDashboard, MailOpen, Menu, Plus, Settings, ShieldCheck, Sparkles, UserRound, type LucideIcon,
 } from 'lucide-react'
 import { Logo } from '@/components/layout/logo'
 import { NotificationBell } from '@/components/layout/notification-bell'
+import { LogoutButton } from '@/components/layout/logout-button'
 import { UserMenu } from '@/components/layout/user-menu'
 import { ThemeToggle } from '@/components/theme/theme-toggle'
 import type { NavIcon, NavSection } from '@/lib/espace-nav'
 
 const ICONS: Record<NavIcon, LucideIcon> = {
   dashboard: LayoutDashboard, bell: Bell, applications: FileText, saved: BookmarkCheck, profile: UserRound, interviews: CalendarDays,
-  experiences: BriefcaseBusiness, education: GraduationCap, skills: Sparkles, documents: BookOpen, settings: Settings, security: ShieldCheck,
+  experiences: BriefcaseBusiness, education: GraduationCap, skills: Sparkles, documents: BookOpen, settings: Settings, security: ShieldCheck, organization: Building2, plus: Plus, invitations: MailOpen,
 }
 
 const link = 'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-primary aria-[current=page]:bg-secondary aria-[current=page]:font-semibold aria-[current=page]:text-primary'
@@ -39,6 +40,7 @@ function Navigation({ sections, pathname }: { sections: NavSection[]; pathname: 
       ))}
       <div className="mt-8 border-t border-border pt-4">
         <Link href="/" className={link}><ArrowLeft size={18} />Retour au site</Link>
+        <LogoutButton />
       </div>
     </>
   )
