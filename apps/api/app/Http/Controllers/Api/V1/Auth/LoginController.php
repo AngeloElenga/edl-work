@@ -9,9 +9,9 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\IdentifierRequest;
 use App\Http\Requests\Auth\LoginRequest;
 use App\Http\Requests\Auth\VerifyCodeRequest;
-use App\Http\Resources\AuthTokenResource;
 use App\Http\Responses\ApiResponse;
 use App\Services\Auth\AuthSessionService;
+use App\Services\Auth\LoginResponder;
 use App\Services\Auth\OtpDebug;
 use App\Services\Auth\OtpService;
 use App\Services\Auth\UserLookup;
@@ -24,7 +24,10 @@ use Illuminate\Support\Facades\Hash;
  */
 class LoginController extends Controller
 {
-    public function __construct(private readonly AuthSessionService $sessions) {}
+    public function __construct(
+        private readonly AuthSessionService $sessions,
+        private readonly LoginResponder $responder,
+    ) {}
 
     public function password(LoginRequest $request): JsonResponse
     {
@@ -53,9 +56,7 @@ class LoginController extends Controller
             );
         }
 
-        $token = $this->sessions->open($user, LoginMethod::Password, $request, $request->string('device_name')->toString());
-
-        return ApiResponse::success(new AuthTokenResource($token, $user), 'Connexion réussie.');
+        return $this->responder->respond($user, LoginMethod::Password, $request, $request->string('device_name')->toString(), 'Connexion réussie.');
     }
 
     /** Étape 1 de la connexion par code : envoi du code. */
@@ -94,9 +95,7 @@ class LoginController extends Controller
             throw new ApiException('Ce code est invalide ou a expiré. Demandez un nouveau code.', 'otp_invalid', 422);
         }
 
-        $token = $this->sessions->open($user, LoginMethod::Otp, $request, $request->string('device_name')->toString());
-
-        return ApiResponse::success(new AuthTokenResource($token, $user), 'Connexion réussie.');
+        return $this->responder->respond($user, LoginMethod::Otp, $request, $request->string('device_name')->toString(), 'Connexion réussie.');
     }
 
     public function logout(Request $request): JsonResponse

@@ -33,6 +33,10 @@ class CurrentUserResource extends JsonResource
                 'label' => $this->trust_level->label(),
             ],
             'locale' => $this->locale,
+            'mfa' => [
+                'enabled' => $this->hasTwoFactorEnabled(),
+                'required' => $this->isStaff(),
+            ],
             'profiles' => $roles
                 ->filter(fn (string $role) => in_array($role, PlatformRole::values(PlatformRole::selfAssignable()), true))
                 ->values(),

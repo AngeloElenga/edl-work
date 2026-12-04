@@ -7,6 +7,23 @@ return [
         'token_ttl_days' => (int) env('EDL_TOKEN_TTL_DAYS', 30),
     ],
 
+    'legal' => [
+        // À changer à chaque nouvelle version des CGU ou de la politique de confidentialité.
+        'terms_version' => env('EDL_TERMS_VERSION', '2026-12'),
+        'privacy_version' => env('EDL_PRIVACY_VERSION', '2026-12'),
+    ],
+
+    'mfa' => [
+        'issuer' => env('EDL_MFA_ISSUER', 'EDL'),
+        // Délai pour saisir le code de l'application après le mot de passe.
+        'challenge_ttl_minutes' => 5,
+        'recovery_codes' => 8,
+    ],
+
+    'profile' => [
+        'avatar_max_kb' => 2048,
+    ],
+
     'otp' => [
         'length' => 6,
         'ttl_minutes' => (int) env('EDL_OTP_TTL_MINUTES', 10),

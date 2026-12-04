@@ -32,7 +32,7 @@ class RegisterRequest extends FormRequest
             'profiles.required' => 'Choisissez au moins un profil.',
             'profiles.min' => 'Choisissez au moins un profil.',
             'profiles.*.in' => 'Ce profil n’existe pas.',
-            'terms.accepted' => 'Vous devez accepter les conditions générales d’utilisation.',
+            'terms.accepted' => 'Vous devez accepter les conditions générales d’utilisation et la politique de confidentialité.',
         ];
     }
 }

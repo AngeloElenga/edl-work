@@ -11,7 +11,9 @@ use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -38,6 +40,9 @@ class User extends Authenticatable
         'id',
         'password',
         'remember_token',
+        'two_factor_secret',
+        'two_factor_recovery_codes',
+        'two_factor_last_step',
     ];
 
     /**
@@ -53,6 +58,10 @@ class User extends Authenticatable
         'terms_accepted_at' => null,
         'last_login_at' => null,
         'suspended_at' => null,
+        'two_factor_secret' => null,
+        'two_factor_recovery_codes' => null,
+        'two_factor_confirmed_at' => null,
+        'two_factor_last_step' => null,
         'status' => 'active',
         'trust_level' => 1,
         'locale' => 'fr',
@@ -91,6 +100,10 @@ class User extends Authenticatable
             'terms_accepted_at' => 'datetime',
             'last_login_at' => 'datetime',
             'suspended_at' => 'datetime',
+            'two_factor_secret' => 'encrypted',
+            'two_factor_recovery_codes' => 'encrypted:array',
+            'two_factor_confirmed_at' => 'datetime',
+            'two_factor_last_step' => 'integer',
             'password' => 'hashed',
             'status' => UserStatus::class,
             'trust_level' => TrustLevel::class,
@@ -114,6 +127,42 @@ class User extends Authenticatable
     protected function fullName(): Attribute
     {
         return Attribute::get(fn () => trim($this->first_name.' '.$this->last_name));
+    }
+
+    public function profile(): HasOne
+    {
+        return $this->hasOne(UserProfile::class);
+    }
+
+    /** Profil existant, ou créé vide au premier accès. */
+    public function profileOrCreate(): UserProfile
+    {
+        return $this->profile()->firstOrCreate([]);
+    }
+
+    public function skills(): BelongsToMany
+    {
+        return $this->belongsToMany(Skill::class)->withPivot('level')->withTimestamps()->orderBy('name');
+    }
+
+    public function experiences(): HasMany
+    {
+        return $this->hasMany(Experience::class)->orderByDesc('is_current')->orderByDesc('start_date');
+    }
+
+    public function educations(): HasMany
+    {
+        return $this->hasMany(Education::class)->orderByDesc('is_current')->orderByDesc('end_date');
+    }
+
+    public function consents(): HasMany
+    {
+        return $this->hasMany(Consent::class);
+    }
+
+    public function hasTwoFactorEnabled(): bool
+    {
+        return $this->two_factor_confirmed_at !== null && $this->two_factor_secret !== null;
     }
 
     public function loginEvents(): HasMany

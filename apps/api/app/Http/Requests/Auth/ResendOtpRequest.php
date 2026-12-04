@@ -10,7 +10,7 @@ class ResendOtpRequest extends IdentifierRequest
     public function rules(): array
     {
         return parent::rules() + [
-            'purpose' => ['required', Rule::enum(OtpPurpose::class)],
+            'purpose' => ['required', Rule::enum(OtpPurpose::class)->only([OtpPurpose::Verification, OtpPurpose::Login, OtpPurpose::PasswordReset])],
         ];
     }
 

@@ -7,9 +7,7 @@ use App\Enums\OtpPurpose;
 use App\Exceptions\ApiException;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\VerifyCodeRequest;
-use App\Http\Resources\AuthTokenResource;
-use App\Http\Responses\ApiResponse;
-use App\Services\Auth\AuthSessionService;
+use App\Services\Auth\LoginResponder;
 use App\Services\Auth\OtpService;
 use App\Services\Auth\UserLookup;
 use Illuminate\Http\JsonResponse;
@@ -19,7 +17,7 @@ use Illuminate\Http\JsonResponse;
  */
 class VerificationController extends Controller
 {
-    public function __invoke(VerifyCodeRequest $request, OtpService $otp, AuthSessionService $sessions): JsonResponse
+    public function __invoke(VerifyCodeRequest $request, OtpService $otp, LoginResponder $responder): JsonResponse
     {
         $identifier = $request->identifier();
         $otp->verify(OtpPurpose::Verification, $identifier, $request->string('code')->toString());
@@ -29,8 +27,6 @@ class VerificationController extends Controller
 
         UserLookup::markVerified($user, $identifier);
 
-        $token = $sessions->open($user, LoginMethod::Verification, $request, $request->string('device_name')->toString());
-
-        return ApiResponse::success(new AuthTokenResource($token, $user), 'Compte vérifié. Bienvenue sur EDL.');
+        return $responder->respond($user, LoginMethod::Verification, $request, $request->string('device_name')->toString(), 'Compte vérifié. Bienvenue sur EDL.');
     }
 }

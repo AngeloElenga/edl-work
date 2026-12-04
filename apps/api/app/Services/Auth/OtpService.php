@@ -62,18 +62,19 @@ class OtpService
      * Vérifie et consomme un code. Lève une ApiException si le code est invalide,
      * expiré ou si le nombre d'essais est épuisé.
      */
-    public function verify(OtpPurpose $purpose, Identifier $to, string $code): OtpCode
+    public function verify(OtpPurpose $purpose, Identifier $to, string $code, ?User $for = null): OtpCode
     {
         $maxAttempts = (int) config('edl.otp.max_attempts');
 
         // La transaction enregistre l'essai (réussi ou non) ; l'erreur éventuelle
         // est levée après validation, sinon le compteur d'essais serait annulé.
-        [$otp, $error] = DB::transaction(function () use ($purpose, $to, $code, $maxAttempts) {
+        [$otp, $error] = DB::transaction(function () use ($purpose, $to, $code, $maxAttempts, $for) {
             $otp = OtpCode::query()
                 ->where('destination', $to->value)
                 ->where('purpose', $purpose->value)
                 ->whereNull('consumed_at')
                 ->where('expires_at', '>', now())
+                ->when($for !== null, fn ($query) => $query->where('user_id', $for->id))
                 ->latest('id')
                 ->lockForUpdate()
                 ->first();

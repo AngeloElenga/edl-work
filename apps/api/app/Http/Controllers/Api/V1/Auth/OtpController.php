@@ -43,6 +43,8 @@ class OtpController extends Controller
             OtpPurpose::Verification => ! $verified,
             OtpPurpose::Login => $verified && $user->isActive(),
             OtpPurpose::PasswordReset => $user->isActive(),
+            // Le changement de coordonnées passe par /me/contacts (connecté).
+            OtpPurpose::ContactChange => false,
         };
     }
 }

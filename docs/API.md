@@ -43,6 +43,13 @@ Erreur :
 | 422 | `otp_locked` | 5 essais épuisés, demander un nouveau code |
 | 429 | `otp_cooldown` | Nouveau code demandé trop tôt (`Retry-After`) |
 | 429 | `otp_limit_reached` | Trop de codes en une heure |
+| 422 | `mfa_invalid` | Code de l'application ou de secours incorrect ou déjà utilisé |
+| 422 | `mfa_locked` / `mfa_challenge_expired` | Défi épuisé ou expiré : recommencer la connexion |
+| 403 | `mfa_setup_required` | Équipe EDL sans double authentification |
+| 403 | `mfa_required_for_staff` | L'équipe EDL ne peut pas désactiver la double authentification |
+| 409 | `contact_taken` | Coordonnée déjà utilisée par un autre compte vérifié |
+| 422 | `already_verified` | Coordonnée déjà vérifiée sur ce compte |
+| 422 | `consent_required` | Consentement obligatoire ou manquant pour cette action |
 | 422 | `validation_failed` | Données invalides |
 | 429 | `too_many_requests` | Limite de requêtes atteinte (en-tête `Retry-After`) |
 | 500 | `server_error` | Erreur interne (détails seulement en mode debug) |
@@ -105,6 +112,41 @@ Le champ `identifier` accepte un e-mail ou un téléphone (`0812345678`, `+243 8
 | DELETE | `/api/v1/auth/sessions/{id}` | connecté | Déconnecte un appareil |
 | DELETE | `/api/v1/auth/sessions` | connecté | Déconnecte tous les autres appareils |
 | GET | `/api/v1/auth/login-history` | connecté | 50 dernières connexions (réussies et échouées) |
+| POST | `/api/v1/auth/mfa/challenge` | public | 2e étape de connexion : `challenge_token`, `code` (application ou code de secours) → jeton |
+| GET | `/api/v1/auth/mfa` | connecté | État de la double authentification (`enabled`, `required`) |
+| POST | `/api/v1/auth/mfa/setup` | connecté | Génère le secret et l'adresse `otpauth://` à afficher en QR code |
+| POST | `/api/v1/auth/mfa/confirm` | connecté | `code` → active la protection, renvoie 8 codes de secours (une seule fois) |
+| POST | `/api/v1/auth/mfa/recovery-codes` | connecté | `code` → nouveaux codes de secours |
+| DELETE | `/api/v1/auth/mfa` | connecté | `code` → désactive (refusé pour l'équipe EDL) |
+| GET / PUT | `/api/v1/me/profile` | connecté | Profil personnel et professionnel, localisation, disponibilité, langues, visibilité |
+| POST / DELETE | `/api/v1/me/avatar` | connecté | Photo de profil (`avatar` : jpg, png, webp, 2 Mo max) |
+| PUT | `/api/v1/me/skills` | connecté | `skills[]` : `{name, level}` — remplace la liste |
+| GET | `/api/v1/skills?q=` | public | Suggestions de compétences |
+| GET / POST | `/api/v1/me/experiences` | connecté | Expériences ; `PUT` et `DELETE` sur `/me/experiences/{id}` |
+| GET / POST | `/api/v1/me/educations` | connecté | Études et diplômes ; `PUT` et `DELETE` sur `/me/educations/{id}` |
+| GET | `/api/v1/me/consents` | connecté | État de chaque consentement (`needs_renewal` si nouvelle version des CGU) |
+| PUT | `/api/v1/me/consents/{type}` | connecté | `granted` : true/false |
+| POST | `/api/v1/me/contacts/{email\|phone}/request` | connecté | `value` → code envoyé sur la nouvelle coordonnée |
+| POST | `/api/v1/me/contacts/{email\|phone}/verify` | connecté | `value`, `code` → coordonnée enregistrée et vérifiée |
+| GET | `/api/v1/profiles/{edl_id}` | public | Profil d'une personne, filtré selon sa visibilité et le visiteur |
+| * | `/api/v1/admin/*` | équipe EDL + double authentification | Administration |
+
+## Double authentification
+
+- Obligatoire pour l'équipe EDL (`admin`, `moderator`, `verification_agent`, `finance_agent`) : sans elle, l'administration répond `403 mfa_setup_required`. Facultative pour les autres.
+- Compatible avec Google Authenticator, Microsoft Authenticator, Authy (TOTP, 6 chiffres, 30 secondes). Un code ne peut servir qu'une fois.
+- Quand elle est active, toute connexion (mot de passe, code SMS, vérification) renvoie `{"mfa_required": true, "challenge_token": "...", "expires_in": 300}` au lieu du jeton. 5 essais par défi.
+- 8 codes de secours à usage unique, stockés sous forme d'empreinte.
+
+## Profil et visibilité
+
+Groupes réglables dans `visibility` : `profile`, `contact`, `location`, `experiences`, `educations`, `skills`. Valeurs : `public`, `members` (connectés), `private`. Par défaut : coordonnées privées, localisation visible des membres, le reste public. Un profil `private` est introuvable pour les autres.
+
+Jamais publiés : date de naissance, position GPS précise, coordonnées non vérifiées. Les coordonnées GPS exigent le consentement `geolocation` ; le retirer efface la position.
+
+## Consentements
+
+Types : `terms`, `privacy` (obligatoires, enregistrés à l'inscription avec leur version), `geolocation`, `ai_processing`, `marketing`, `profile_discovery`. Chaque décision ajoute une ligne à l'historique ; rien n'est modifié ni effacé. Changer `EDL_TERMS_VERSION` ou `EDL_PRIVACY_VERSION` oblige chacun à accepter de nouveau.
 
 ## Rôles et permissions
 
