@@ -50,6 +50,7 @@ Erreur :
 | 409 | `contact_taken` | Coordonnée déjà utilisée par un autre compte vérifié |
 | 422 | `already_verified` | Coordonnée déjà vérifiée sur ce compte |
 | 422 | `consent_required` | Consentement obligatoire ou manquant pour cette action |
+| 403 | `feature_disabled` | Fonctionnalité coupée par un interrupteur |
 | 422 | `validation_failed` | Données invalides |
 | 429 | `too_many_requests` | Limite de requêtes atteinte (en-tête `Retry-After`) |
 | 500 | `server_error` | Erreur interne (détails seulement en mode debug) |
@@ -129,7 +130,24 @@ Le champ `identifier` accepte un e-mail ou un téléphone (`0812345678`, `+243 8
 | POST | `/api/v1/me/contacts/{email\|phone}/request` | connecté | `value` → code envoyé sur la nouvelle coordonnée |
 | POST | `/api/v1/me/contacts/{email\|phone}/verify` | connecté | `value`, `code` → coordonnée enregistrée et vérifiée |
 | GET | `/api/v1/profiles/{edl_id}` | public | Profil d'une personne, filtré selon sa visibilité et le visiteur |
+| GET | `/api/v1/features` | public | Fonctionnalités ouvertes pour le visiteur ou l'utilisateur connecté (`{"jobs": true, "skills": false, …}`) |
 | * | `/api/v1/admin/*` | équipe EDL + double authentification | Administration |
+| GET | `/api/v1/admin/features` | permission `features.manage` | Tous les interrupteurs, leur état et le nombre de comptes pilotes |
+| PUT | `/api/v1/admin/features/{clé}` | `features.manage` | `mode` (`off`, `pilot`, `on`), `reason` (obligatoire, inscrit au journal d'audit) |
+| GET / POST | `/api/v1/admin/features/{clé}/pilot` | `features.manage` | Comptes pilotes ; ajout par `edl_id` |
+| DELETE | `/api/v1/admin/features/{clé}/pilot/{edl_id}` | `features.manage` | Retire un compte du pilote |
+
+## Interrupteurs de fonctionnalités
+
+Liste et états par défaut : `apps/api/config/features.php` (comptes, modules, GPS, IA, notifications, langues). Trois états :
+
+- `off` : coupée pour tout le monde ;
+- `pilot` : ouverte aux comptes pilotes choisis et à l'équipe EDL (pour tester) ;
+- `on` : ouverte à tous.
+
+Côté code : `app(Features::class)->enabled('cle', $user)` ou le middleware `->middleware('feature:cle')`, qui répond `403 feature_disabled`. Une clé absente de la configuration lève une erreur (protection contre les fautes de frappe).
+
+Depuis le serveur : `php artisan features` (liste) et `php artisan features skills on`.
 
 ## Double authentification
 

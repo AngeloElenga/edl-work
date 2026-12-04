@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\V1\Admin\FeatureFlagController;
 use App\Http\Controllers\Api\V1\Auth\LoginController;
 use App\Http\Controllers\Api\V1\Auth\OtpController;
 use App\Http\Controllers\Api\V1\Auth\PasswordResetController;
@@ -7,6 +8,7 @@ use App\Http\Controllers\Api\V1\Auth\RegisterController;
 use App\Http\Controllers\Api\V1\Auth\SessionController;
 use App\Http\Controllers\Api\V1\Auth\TwoFactorController;
 use App\Http\Controllers\Api\V1\Auth\VerificationController;
+use App\Http\Controllers\Api\V1\FeatureController;
 use App\Http\Controllers\Api\V1\GeoController;
 use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\Me\AvatarController;
@@ -33,6 +35,7 @@ Route::prefix('v1')->name('v1.')->group(function () {
 
     // Public
     Route::get('health', HealthController::class)->name('health');
+    Route::get('features', FeatureController::class)->name('features');
 
     Route::prefix('geo')->name('geo.')->group(function () {
         Route::get('communes', [GeoController::class, 'communes'])->name('communes');
@@ -42,16 +45,16 @@ Route::prefix('v1')->name('v1.')->group(function () {
     // Authentification (module A)
     Route::prefix('auth')->name('auth.')->group(function () {
         Route::middleware('throttle:auth-send')->group(function () {
-            Route::post('register', RegisterController::class)->name('register');
+            Route::post('register', RegisterController::class)->middleware('feature:registration')->name('register');
             Route::post('otp/resend', [OtpController::class, 'resend'])->name('otp.resend');
             Route::post('login', [LoginController::class, 'password'])->name('login');
-            Route::post('login/otp', [LoginController::class, 'requestOtp'])->name('login.otp');
+            Route::post('login/otp', [LoginController::class, 'requestOtp'])->middleware('feature:login_sms_code')->name('login.otp');
             Route::post('password/forgot', [PasswordResetController::class, 'forgot'])->name('password.forgot');
         });
 
         Route::middleware('throttle:auth-verify')->group(function () {
             Route::post('verify', VerificationController::class)->name('verify');
-            Route::post('login/otp/verify', [LoginController::class, 'verifyOtp'])->name('login.otp.verify');
+            Route::post('login/otp/verify', [LoginController::class, 'verifyOtp'])->middleware('feature:login_sms_code')->name('login.otp.verify');
             Route::post('password/reset', [PasswordResetController::class, 'reset'])->name('password.reset');
             Route::post('mfa/challenge', [TwoFactorController::class, 'challenge'])->name('mfa.challenge');
         });
@@ -74,7 +77,7 @@ Route::prefix('v1')->name('v1.')->group(function () {
     });
 
     // Profils publics et référentiel des compétences
-    Route::get('profiles/{edlId}', PublicProfileController::class)->name('profiles.show');
+    Route::get('profiles/{edlId}', PublicProfileController::class)->middleware('feature:public_profiles')->name('profiles.show');
     Route::get('skills', [SkillController::class, 'search'])->name('skills.search');
 
     // Authentifié : l'utilisateur et ses propres données
@@ -84,7 +87,7 @@ Route::prefix('v1')->name('v1.')->group(function () {
         Route::prefix('me')->name('me.')->group(function () {
             Route::get('profile', [ProfileController::class, 'show'])->name('profile.show');
             Route::put('profile', [ProfileController::class, 'update'])->name('profile.update');
-            Route::post('avatar', [AvatarController::class, 'store'])->name('avatar.store');
+            Route::post('avatar', [AvatarController::class, 'store'])->middleware('feature:avatar_upload')->name('avatar.store');
             Route::delete('avatar', [AvatarController::class, 'destroy'])->name('avatar.destroy');
 
             Route::put('skills', [SkillController::class, 'sync'])->name('skills.sync');
@@ -113,5 +116,13 @@ Route::prefix('v1')->name('v1.')->group(function () {
     // Les modules d'administration (utilisateurs, modération, audit…) viendront ici.
     Route::prefix('admin')->name('admin.')->middleware(['auth:sanctum', 'active', 'staff'])->group(function () {
         Route::get('overview', fn () => \App\Http\Responses\ApiResponse::success(['status' => 'ok']))->name('overview');
+
+        Route::middleware('can:features.manage')->prefix('features')->name('features.')->group(function () {
+            Route::get('/', [FeatureFlagController::class, 'index'])->name('index');
+            Route::put('{feature}', [FeatureFlagController::class, 'update'])->name('update');
+            Route::get('{feature}/pilot', [FeatureFlagController::class, 'targets'])->name('pilot.index');
+            Route::post('{feature}/pilot', [FeatureFlagController::class, 'addTarget'])->name('pilot.store');
+            Route::delete('{feature}/pilot/{edlId}', [FeatureFlagController::class, 'removeTarget'])->name('pilot.destroy');
+        });
     });
 });

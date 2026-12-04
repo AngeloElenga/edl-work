@@ -21,6 +21,7 @@ enum Permission: string
     case FinanceView = 'finance.view';
     case FinanceReconcile = 'finance.reconcile';
     case GeoManage = 'geo.manage';
+    case FeaturesManage = 'features.manage';
 
     /** @return array<string, list<self>> rôle => permissions */
     public static function matrix(): array

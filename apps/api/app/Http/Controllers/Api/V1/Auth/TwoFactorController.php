@@ -25,8 +25,13 @@ class TwoFactorController extends Controller
         ]);
     }
 
-    public function setup(Request $request): JsonResponse
+    public function setup(Request $request, \App\Services\Features\Features $features): JsonResponse
     {
+        // Toujours possible pour l'équipe EDL (obligatoire) ; pour les autres, selon l'interrupteur.
+        if (! $request->user()->isStaff() && ! $features->enabled('mfa_optional', $request->user())) {
+            throw new \App\Exceptions\ApiException('Cette fonctionnalité n’est pas disponible pour le moment.', 'feature_disabled', 403);
+        }
+
         return ApiResponse::success(
             $this->twoFactor->start($request->user()),
             'Scannez le QR code avec votre application, puis saisissez le code affiché.',
