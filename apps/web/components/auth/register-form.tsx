@@ -3,23 +3,20 @@
 import * as React from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { BookOpen, BriefcaseBusiness, GraduationCap, Mail, Phone, Wrench } from 'lucide-react'
+import { BookOpen, BriefcaseBusiness, Building2, GraduationCap, Mail, Phone, Wrench } from 'lucide-react'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Field, fieldProps } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
 import { useAction } from '@/hooks/use-action'
+import { PROFILE_CHOICES } from '@/lib/account'
 import { api } from '@/lib/api/client'
 import type { ProfileKey, VerificationInfo } from '@/lib/types/user'
 import { cn } from '@/lib/utils'
 
-const PROFILES: { key: ProfileKey; label: string; text: string; icon: typeof BriefcaseBusiness }[] = [
-  { key: 'candidate', label: 'Je cherche un emploi', text: 'Candidat', icon: BriefcaseBusiness },
-  { key: 'learner', label: 'Je veux me former', text: 'Apprenant', icon: BookOpen },
-  { key: 'provider', label: 'Je propose mes services', text: 'Prestataire', icon: Wrench },
-  { key: 'trainer', label: 'Je donne des formations', text: 'Formateur', icon: GraduationCap },
-]
+const ICONS: Record<ProfileKey, typeof BriefcaseBusiness> = { candidate: BriefcaseBusiness, employer: Building2, learner: BookOpen, provider: Wrench, trainer: GraduationCap }
+const PROFILES = PROFILE_CHOICES.map((choice) => ({ ...choice, icon: ICONS[choice.key] }))
 
 export function RegisterForm() {
   const router = useRouter()
@@ -113,7 +110,7 @@ export function RegisterForm() {
           })}
         </div>
         {err('profiles') && <p role="alert" className="text-sm text-destructive">{err('profiles')}</p>}
-        <p className="text-xs text-muted-foreground">Vous recrutez ? Après l’inscription, créez votre entreprise dans Mon espace › Recrutement › « Créer mon entreprise ».</p>
+        <p className="text-xs text-muted-foreground">Avec « Je recrute », vous créez votre entreprise depuis votre espace juste après l’inscription. Vous pourrez changer vos profils à tout moment dans Paramètres.</p>
       </fieldset>
 
       <div>

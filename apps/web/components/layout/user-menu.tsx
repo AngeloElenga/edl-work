@@ -27,13 +27,18 @@ export function UserMenu() {
 
   if (!user) return null
 
-  const items = [
-    { href: '/espace', label: 'Mon espace', icon: LayoutDashboard },
-    { href: '/espace/profil', label: 'Mon profil', icon: UserRound },
-    { href: '/espace/notifications', label: 'Notifications', icon: Bell },
-    { href: '/espace/parametres', label: 'Paramètres', icon: Settings },
-    ...(user.staff_roles.length > 0 ? [{ href: '/admin', label: 'Administration', icon: ShieldCheck }] : []),
-  ]
+  const items = user.staff_roles.length > 0
+    ? [
+        { href: '/admin', label: 'Administration', icon: ShieldCheck },
+        { href: '/espace/notifications', label: 'Notifications', icon: Bell },
+        { href: '/espace/parametres', label: 'Paramètres', icon: Settings },
+      ]
+    : [
+        { href: '/espace', label: 'Mon espace', icon: LayoutDashboard },
+        { href: '/espace/profil', label: 'Mon profil', icon: UserRound },
+        { href: '/espace/notifications', label: 'Notifications', icon: Bell },
+        { href: '/espace/parametres', label: 'Paramètres', icon: Settings },
+      ]
 
   return (
     <div ref={ref} className="relative">

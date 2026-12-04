@@ -1,5 +1,5 @@
 /** Profils que l'utilisateur choisit lui-même (un compte peut en cumuler plusieurs). */
-export type ProfileKey = 'candidate' | 'learner' | 'provider' | 'trainer'
+export type ProfileKey = 'candidate' | 'learner' | 'provider' | 'trainer' | 'employer'
 
 export type StaffRole = 'admin' | 'moderator' | 'verification_agent' | 'finance_agent'
 

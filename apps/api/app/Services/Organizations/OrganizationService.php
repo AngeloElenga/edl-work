@@ -3,6 +3,7 @@
 namespace App\Services\Organizations;
 
 use App\Enums\OrganizationRole;
+use App\Enums\PlatformRole;
 use App\Exceptions\ApiException;
 use App\Models\Organization;
 use App\Models\OrganizationInvitation;
@@ -29,6 +30,11 @@ class OrganizationService
 
     public function create(User $creator, array $data): Organization
     {
+        // Séparation des rôles : l'équipe qui vérifie les organisations n'en possède pas.
+        if ($creator->isStaff()) {
+            throw new ApiException('Un compte de l’équipe d’administration ne peut pas créer d’organisation. Utilisez un compte personnel.', 'staff_account', 403);
+        }
+
         $owned = OrganizationMember::where('user_id', $creator->id)->where('role', OrganizationRole::Owner->value)->count();
 
         if ($owned >= (int) config('edl.organizations.max_per_user')) {
@@ -40,6 +46,11 @@ class OrganizationService
             $organization->forceFill(['created_by' => $creator->id])->save();
 
             $organization->memberships()->create(['user_id' => $creator->id, 'role' => OrganizationRole::Owner]);
+
+            // Créer une organisation fait du compte un profil « recruteur ».
+            if (! $creator->hasRole(PlatformRole::Employer->value)) {
+                $creator->assignRole(PlatformRole::Employer->value);
+            }
 
             $this->audit->log('organization.created', $organization, $creator);
 
@@ -106,6 +117,10 @@ class OrganizationService
     {
         $this->ensureAddressedTo($invitation, $user);
 
+        if ($user->isStaff()) {
+            throw new ApiException('Un compte de l’équipe d’administration ne peut pas rejoindre une organisation. Utilisez un compte personnel.', 'staff_account', 403);
+        }
+
         return DB::transaction(function () use ($invitation, $user) {
             $organization = $invitation->organization;
 
@@ -121,6 +136,11 @@ class OrganizationService
             ]);
 
             $invitation->forceFill(['accepted_at' => now()])->save();
+
+            if ($invitation->role->atLeast(OrganizationRole::Recruiter) && ! $user->hasRole(PlatformRole::Employer->value)) {
+                $user->assignRole(PlatformRole::Employer->value);
+            }
+
             $this->audit->log('organization.member_joined', $organization, $user, newValues: ['role' => $invitation->role->value]);
 
             return $member;

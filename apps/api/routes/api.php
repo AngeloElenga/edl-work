@@ -134,6 +134,7 @@ Route::prefix('v1')->name('v1.')->group(function () {
             Route::put('educations/{education}', [EducationController::class, 'update'])->whereNumber('education')->name('educations.update');
             Route::delete('educations/{education}', [EducationController::class, 'destroy'])->whereNumber('education')->name('educations.destroy');
 
+            Route::put('profiles', [\App\Http\Controllers\Api\V1\Me\ProfileTypesController::class, 'update'])->name('profiles.update');
             Route::get('consents', [ConsentController::class, 'index'])->name('consents.index');
             Route::put('consents/{type}', [ConsentController::class, 'update'])->name('consents.update');
 

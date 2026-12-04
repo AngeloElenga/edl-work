@@ -30,6 +30,11 @@ export function JobActions({ job }: { job: Job }) {
     )
   }
 
+  // Les comptes de l'équipe d'administration ne postulent pas (règle appliquée aussi par Laravel).
+  if (user.staff_roles.length > 0) {
+    return <p className="rounded-lg bg-muted p-3 text-sm text-muted-foreground">Compte d’administration : la candidature se fait avec un compte personnel.</p>
+  }
+
   const toggleSave = () => run(async () => {
     if (saved) await api.delete(`/jobs/${job.id}/save`)
     else await api.post(`/jobs/${job.id}/save`)

@@ -14,8 +14,26 @@ export type NavSection = { title: string; items: NavItem[] }
  * construite selon les profils de l'utilisateur, ses organisations et les interrupteurs.
  * Ce n'est qu'un confort : Laravel vérifie chaque action.
  */
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
 export function buildEspaceNav(user: CurrentUser, features: FeatureMap, organizations: MyOrganization[]): NavSection[] {
+  const account: NavSection = {
+    title: 'COMPTE',
+    items: [
+      { href: '/espace/parametres', label: 'Paramètres', icon: 'settings', exact: true },
+      { href: '/espace/parametres/securite', label: 'Sécurité et connexions', icon: 'security' },
+    ],
+  }
+
+  // Compte de l'équipe : pas de profil candidat ni recruteur, le travail se fait dans /admin.
+  if (user.staff_roles.length > 0) {
+    return [
+      { title: 'ADMINISTRATION', items: [{ href: '/admin', label: 'Administration', icon: 'admin' }] },
+      { title: 'MON COMPTE', items: [{ href: '/espace/notifications', label: 'Notifications', icon: 'bell' }, ...account.items] },
+    ]
+  }
+
+  const candidate = user.profiles.includes('candidate')
+  const recruiter = user.profiles.includes('employer') || organizations.length > 0
+
   const sections: NavSection[] = [
     {
       title: 'MON ESPACE',
@@ -27,7 +45,7 @@ export function buildEspaceNav(user: CurrentUser, features: FeatureMap, organiza
     },
   ]
 
-  if (features.jobs) {
+  if (candidate && features.jobs) {
     sections.push({
       title: 'EMPLOI',
       items: [
@@ -38,21 +56,19 @@ export function buildEspaceNav(user: CurrentUser, features: FeatureMap, organiza
     })
   }
 
-  sections.push({
-    title: 'RECRUTEMENT',
-    items: [
-      ...organizations.map((organization) => ({ href: `/espace/organisations/${organization.id}`, label: organization.name, icon: 'organization' as const })),
-      { href: '/espace/organisations/invitations', label: 'Invitations reçues', icon: 'invitations' },
-      { href: '/espace/organisations/nouvelle', label: organizations.length ? 'Ajouter une organisation' : 'Créer mon entreprise', icon: 'plus' },
-    ],
-  })
-
-  if (user.staff_roles.length > 0) {
-    sections.push({ title: 'ÉQUIPE', items: [{ href: '/admin', label: 'Administration', icon: 'admin' }] })
+  if (recruiter) {
+    sections.push({
+      title: 'RECRUTEMENT',
+      items: [
+        ...organizations.map((organization) => ({ href: `/espace/organisations/${organization.id}`, label: organization.name, icon: 'organization' as const })),
+        { href: '/espace/organisations/invitations', label: 'Invitations reçues', icon: 'invitations' },
+        { href: '/espace/organisations/nouvelle', label: organizations.length ? 'Ajouter une organisation' : 'Créer mon entreprise', icon: 'plus' },
+      ],
+    })
   }
 
-  sections.push(
-    {
+  if (candidate) {
+    sections.push({
       title: 'MON PARCOURS',
       items: [
         { href: '/espace/parcours/experiences', label: 'Expériences', icon: 'experiences' },
@@ -60,16 +76,10 @@ export function buildEspaceNav(user: CurrentUser, features: FeatureMap, organiza
         { href: '/espace/parcours/competences', label: 'Compétences', icon: 'skills' },
         { href: '/espace/parcours/documents', label: 'Documents & CV', icon: 'documents' },
       ],
-    },
-    {
-      title: 'COMPTE',
-      items: [
-        { href: '/espace/parametres', label: 'Paramètres', icon: 'settings', exact: true },
-        { href: '/espace/parametres/securite', label: 'Sécurité et connexions', icon: 'security' },
-      ],
-    },
-  )
+    })
+  }
 
+  sections.push(account)
   return sections
 }
 
@@ -85,5 +95,16 @@ export function buildAdminNav(user: CurrentUser): NavSection[] {
   if (can('features.manage')) settings.push({ href: '/admin/fonctionnalites', label: 'Fonctionnalités', icon: 'switches' })
   if (can('audit.view')) settings.push({ href: '/admin/journal', label: 'Journal d’audit', icon: 'audit' })
 
-  return [{ title: 'ADMINISTRATION', items }, ...(settings.length ? [{ title: 'PLATEFORME', items: settings }] : [])]
+  return [
+    { title: 'ADMINISTRATION', items },
+    ...(settings.length ? [{ title: 'PLATEFORME', items: settings }] : []),
+    {
+      title: 'MON COMPTE',
+      items: [
+        { href: '/espace/notifications', label: 'Notifications', icon: 'bell' },
+        { href: '/espace/parametres', label: 'Paramètres', icon: 'settings', exact: true },
+        { href: '/espace/parametres/securite', label: 'Sécurité et connexions', icon: 'security' },
+      ],
+    },
+  ]
 }

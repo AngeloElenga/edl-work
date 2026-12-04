@@ -5,6 +5,7 @@ import { ConsentList } from '@/components/espace/consent-list'
 import { ContactEditor } from '@/components/espace/contact-editor'
 import { NotificationPreferences } from '@/components/espace/notification-preferences'
 import { PageHeader } from '@/components/espace/page-header'
+import { ProfilesEditor } from '@/components/espace/profiles-editor'
 import { Section } from '@/components/espace/ui'
 import { Alert } from '@/components/ui/alert'
 import { serverData } from '@/lib/server/api'
@@ -25,6 +26,13 @@ export default async function SettingsPage() {
     <>
       <PageHeader eyebrow="MON COMPTE" title="Paramètres" description="Gérez votre compte et vos préférences de communication." />
       <div className="grid max-w-5xl items-start gap-5 lg:grid-cols-2">
+        {user.staff_roles.length === 0 && (
+          <div id="profils" className="scroll-mt-24 lg:col-span-2">
+            <Section title="Mes profils" description="Ce que vous faites sur la plateforme. Votre espace s’adapte à ces choix ; vous pouvez en cumuler plusieurs.">
+              <ProfilesEditor current={user.profiles} />
+            </Section>
+          </div>
+        )}
         <Section title="Coordonnées de connexion" description="Vous pouvez vous connecter avec l’une ou l’autre. Chaque changement est confirmé par un code.">
           <div className="mt-4 flex flex-col gap-3">
             <ContactEditor type="phone" value={user.phone} verified={user.phone_verified} />

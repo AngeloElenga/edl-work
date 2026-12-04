@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation'
 import { LayoutDashboard, Menu } from 'lucide-react'
 import { useSession } from '@/components/providers/session-provider'
 import { ThemeToggle } from '@/components/theme/theme-toggle'
+import { homeFor } from '@/lib/account'
 import { Logo } from './logo'
 import { LogoutButton } from './logout-button'
 import { NotificationBell } from './notification-bell'
@@ -21,9 +22,10 @@ export const NAV = [
 export function Header() {
   const { user } = useSession()
   const pathname = usePathname()
-  const login = `/connexion?redirect=${encodeURIComponent(pathname)}`
+  // Depuis l'accueil, pas d'adresse de retour : la connexion mène à l'espace de l'utilisateur.
+  const login = pathname === '/' ? '/connexion' : `/connexion?redirect=${encodeURIComponent(pathname)}`
   const mobileLinks = user
-    ? [...NAV, { label: 'Mon espace', href: '/espace' }]
+    ? [...NAV, user.staff_roles.length ? { label: 'Administration', href: '/admin' } : { label: 'Mon espace', href: '/espace' }]
     : [...NAV, { label: 'Connexion', href: login }, { label: 'Créer un compte', href: '/inscription' }]
 
   return (
@@ -42,7 +44,7 @@ export function Header() {
           <ThemeToggle />
           {user ? (
             <>
-              <Link href="/espace" className="hidden items-center gap-2 text-sm font-semibold hover:text-primary md:flex"><LayoutDashboard size={17} />Mon espace</Link>
+              <Link href={homeFor(user)} className="hidden items-center gap-2 text-sm font-semibold hover:text-primary md:flex"><LayoutDashboard size={17} />{user.staff_roles.length ? 'Administration' : 'Mon espace'}</Link>
               <NotificationBell />
               <UserMenu />
             </>

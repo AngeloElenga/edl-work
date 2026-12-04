@@ -18,6 +18,7 @@ enum PlatformRole: string
     case Learner = 'learner';
     case Provider = 'provider';
     case Trainer = 'trainer';
+    case Employer = 'employer';
 
     // Équipe EDL
     case Admin = 'admin';
@@ -32,6 +33,7 @@ enum PlatformRole: string
             self::Learner => 'Apprenant',
             self::Provider => 'Prestataire',
             self::Trainer => 'Formateur',
+            self::Employer => 'Recruteur',
             self::Admin => 'Administrateur',
             self::Moderator => 'Modérateur',
             self::VerificationAgent => 'Agent de vérification',
@@ -47,7 +49,7 @@ enum PlatformRole: string
     /** Profils qu'un utilisateur peut choisir lui-même à l'inscription. */
     public static function selfAssignable(): array
     {
-        return [self::Candidate, self::Learner, self::Provider, self::Trainer];
+        return [self::Candidate, self::Learner, self::Provider, self::Trainer, self::Employer];
     }
 
     /** @return list<self> */

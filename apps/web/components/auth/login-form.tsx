@@ -10,7 +10,9 @@ import { Field, fieldProps } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
 import { useAction } from '@/hooks/use-action'
+import { homeFor } from '@/lib/account'
 import { api } from '@/lib/api/client'
+import type { CurrentUser } from '@/lib/types/user'
 import { cn } from '@/lib/utils'
 import { CodeInput } from './code-input'
 import { DevCode } from './dev-code'
@@ -21,9 +23,9 @@ type Step =
   | { kind: 'code'; identifier: string; destination: string; devCode?: string }
   | { kind: 'mfa'; challenge: string }
 
-type LoginData = { user?: unknown; mfa_required?: true; challenge_token?: string }
+type LoginData = { user?: CurrentUser; mfa_required?: true; challenge_token?: string }
 
-export function LoginForm({ redirectTo }: { redirectTo: string }) {
+export function LoginForm({ redirectTo }: { redirectTo: string | null }) {
   const router = useRouter()
   const { pending, error, setError, run } = useAction()
   const [method, setMethod] = React.useState<'password' | 'code'>('password')
@@ -39,7 +41,9 @@ export function LoginForm({ redirectTo }: { redirectTo: string }) {
       setStep({ kind: 'mfa', challenge: body.data.challenge_token })
       return
     }
-    router.replace(redirectTo)
+    // Une page demandée (ex. une offre) d'abord ; sinon l'espace de l'utilisateur, ou /admin pour l'équipe.
+    const user = body.data.user
+    router.replace(user && redirectTo?.startsWith('/admin') && !user.staff_roles.length ? '/espace' : redirectTo ?? (user ? homeFor(user) : '/espace'))
     router.refresh()
   }
 

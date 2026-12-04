@@ -6,7 +6,11 @@ import { JobCard } from '@/components/jobs/job-card'
 import { Alert } from '@/components/ui/alert'
 import { formatRelative, initials } from '@/lib/format'
 import { serverApi, serverData } from '@/lib/server/api'
+import { redirect } from 'next/navigation'
+import { OrganizationLogo } from '@/components/jobs/organization-logo'
+import { isStaffAccount } from '@/lib/account'
 import { getCurrentUser, getFeatures } from '@/lib/server/session'
+import type { MyOrganization } from '@/lib/types/user'
 import type { Paginated } from '@/lib/types/api'
 import type { MyApplication } from '@/lib/types/applications'
 import type { Job } from '@/lib/types/jobs'
@@ -16,14 +20,19 @@ export const metadata: Metadata = { title: 'Mon espace' }
 export default async function EspacePage({ searchParams }: { searchParams: Promise<{ bienvenue?: string }> }) {
   const [user, features, { bienvenue }] = await Promise.all([getCurrentUser(), getFeatures(), searchParams])
   if (!user) return null
+  // L'équipe d'administration travaille dans /admin.
+  if (isStaffAccount(user)) redirect('/admin')
 
-  const [applications, active, saved, unread, latest] = await Promise.all([
-    features.jobs ? serverApi<Paginated<MyApplication>>('/me/applications') : null,
-    features.jobs ? serverApi<Paginated<MyApplication>>('/me/applications?state=active') : null,
-    features.jobs ? serverData<Job[]>('/me/saved-jobs') : null,
+  const candidate = user.profiles.includes('candidate') && features.jobs === true
+  const [applications, active, saved, unread, latest, organizations] = await Promise.all([
+    candidate ? serverApi<Paginated<MyApplication>>('/me/applications') : null,
+    candidate ? serverApi<Paginated<MyApplication>>('/me/applications?state=active') : null,
+    candidate ? serverData<Job[]>('/me/saved-jobs') : null,
     serverData<{ unread: number }>('/me/notifications/unread-count'),
-    features.jobs ? serverApi<Paginated<Job>>('/jobs?per_page=2', { auth: false, revalidate: 60 }) : null,
+    candidate ? serverApi<Paginated<Job>>('/jobs?per_page=2', { auth: false, revalidate: 60 }) : null,
+    serverData<MyOrganization[]>('/me/organizations'),
   ])
+  const recruiter = user.profiles.includes('employer') || (organizations?.length ?? 0) > 0
 
   const all = applications?.data ?? []
   const stats = [
@@ -45,11 +54,34 @@ export default async function EspacePage({ searchParams }: { searchParams: Promi
           <p className="mt-2 text-sm leading-6 text-muted-foreground">Voici ce qui se passe dans votre parcours professionnel.</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Link href="/espace/organisations/nouvelle" className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-3 text-sm font-semibold hover:bg-muted"><Building2 size={16} /> Je recrute</Link>
-          <Link href="/emplois" className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground hover:opacity-90"><BriefcaseBusiness size={16} /> Explorer les emplois</Link>
+          {recruiter && <Link href={organizations?.length ? `/espace/organisations/${organizations[0].id}/offres/nouvelle` : '/espace/organisations/nouvelle'} className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-3 text-sm font-semibold hover:bg-muted"><Building2 size={16} /> {organizations?.length ? 'Publier une offre' : 'Créer mon entreprise'}</Link>}
+          {candidate && <Link href="/emplois" className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground hover:opacity-90"><BriefcaseBusiness size={16} /> Explorer les emplois</Link>}
         </div>
       </div>
 
+      {recruiter && (
+        <section className="mt-7 rounded-xl border border-border bg-card p-5 sm:p-6">
+          <div className="flex items-start justify-between gap-3">
+            <div><h2 className="text-lg font-bold">Mes organisations</h2><p className="mt-1 text-sm text-muted-foreground">Offres, candidatures et entretiens de chacune.</p></div>
+            <Link href="/espace/organisations/nouvelle" className="shrink-0 text-sm font-semibold text-primary">Ajouter</Link>
+          </div>
+          {organizations && organizations.length > 0 ? (
+            <div className="mt-5 grid gap-3 md:grid-cols-2">
+              {organizations.map((organization) => (
+                <Link key={organization.id} href={`/espace/organisations/${organization.id}`} className="flex items-center gap-3 rounded-lg border border-border p-4 hover:bg-muted/60">
+                  <OrganizationLogo name={organization.name} url={organization.logo_url} className="size-11" />
+                  <span className="min-w-0 flex-1"><span className="block truncate text-sm font-bold">{organization.name}</span><span className="block text-xs text-muted-foreground">{organization.my_role_label}{organization.verified ? ' · vérifiée' : ''}</span></span>
+                  <ArrowRight size={16} className="text-muted-foreground" />
+                </Link>
+              ))}
+            </div>
+          ) : (
+            <p className="mt-4 text-sm text-muted-foreground">Créez votre entreprise pour publier des offres, ou acceptez l’invitation d’une organisation. <Link href="/espace/organisations/nouvelle" className="font-semibold text-primary">Créer mon entreprise</Link></p>
+          )}
+        </section>
+      )}
+
+      {candidate && <>
       <div className="mt-7 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {stats.map(({ label, value, icon: Icon, href, note }) => (
           <Link href={href} key={label} className="group rounded-xl border border-border bg-card p-5 transition-shadow hover:shadow-lg hover:shadow-primary/5">
@@ -102,6 +134,15 @@ export default async function EspacePage({ searchParams }: { searchParams: Promi
           </div>
         </section>
       </div>
+      </>}
+
+      {!candidate && !recruiter && (
+        <section className="mt-7 rounded-xl border border-border bg-card p-6">
+          <h2 className="text-lg font-bold">Que voulez-vous faire ?</h2>
+          <p className="mt-2 text-sm text-muted-foreground">Ajoutez le profil « Candidat » pour postuler aux offres, ou « Recruteur » pour publier des offres.</p>
+          <Link href="/espace/parametres#profils" className="mt-4 inline-flex text-sm font-semibold text-primary">Choisir mes profils →</Link>
+        </section>
+      )}
     </>
   )
 }

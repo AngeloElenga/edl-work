@@ -139,6 +139,8 @@ Le champ `identifier` accepte un e-mail ou un téléphone (`0812345678`, `+243 8
 | GET | `/api/v1/skills?q=` | public | Suggestions de compétences |
 | GET / POST | `/api/v1/me/experiences` | connecté | Expériences ; `PUT` et `DELETE` sur `/me/experiences/{id}` |
 | GET / POST | `/api/v1/me/educations` | connecté | Études et diplômes ; `PUT` et `DELETE` sur `/me/educations/{id}` |
+| PUT | `/api/v1/me/profiles` | connecté (hors équipe) | `profiles[]` : `candidate`, `employer` (recruteur), `learner`, `provider`, `trainer` — remplace les profils choisis, sans toucher aux autres rôles |
+| PUT | `/api/v1/auth/password` | connecté | `current_password` (si un mot de passe existe), `password`, `password_confirmation` ; déconnecte les autres appareils |
 | GET | `/api/v1/me/consents` | connecté | État de chaque consentement (`needs_renewal` si nouvelle version des CGU) |
 | PUT | `/api/v1/me/consents/{type}` | connecté | `granted` : true/false |
 | POST | `/api/v1/me/contacts/{email\|phone}/request` | connecté | `value` → code envoyé sur la nouvelle coordonnée |
@@ -293,6 +295,12 @@ Types : `terms`, `privacy` (obligatoires, enregistrés à l'inscription avec leu
 | GET | `/admin/audit-logs?action=&actor=&from=&to=` | audit.view | Journal d'audit, `action` filtre par préfixe (ex. `user.`) |
 
 Chaque action d'administration est inscrite au journal d'audit avec son motif.
+
+
+## Comptes de l'équipe et comptes personnels
+
+- Un compte de l'équipe d'administration (admin, modérateur, agents) ne postule pas, ne crée pas d'organisation, n'en rejoint pas et n'a pas de profils : erreur 403 `staff_account`. Il travaille dans l'administration.
+- Un compte personnel a un ou plusieurs profils. Postuler ajoute le profil `candidate` ; créer une organisation, ou la rejoindre comme recruteur ou administrateur, ajoute le profil `employer`.
 
 ## Rôles et permissions
 

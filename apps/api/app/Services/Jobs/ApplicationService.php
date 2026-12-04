@@ -26,6 +26,10 @@ class ApplicationService
 {
     public function apply(JobOffer $job, User $candidate, array $data): Application
     {
+        if ($candidate->isStaff()) {
+            throw new ApiException('Un compte de l’équipe d’administration ne peut pas postuler. Utilisez un compte personnel.', 'staff_account', 403);
+        }
+
         if (! $job->isOpen()) {
             throw new ApiException('Cette offre n’accepte plus de candidatures.', 'job_closed', 422);
         }
