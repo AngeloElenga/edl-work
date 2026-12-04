@@ -44,7 +44,9 @@ export default async function OrganizationOverviewPage({ params }: { params: Pro
           <p className="mt-3 text-sm leading-6 text-muted-foreground">Ce que voient les candidats : présentation, coordonnées et offres ouvertes. Les identifiants légaux ne sont jamais publiés.</p>
           <Link href={`/entreprises/${organization.slug}`} className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-primary">Voir la fiche <ExternalLink size={14} /></Link>
         </Section>
-        <Link href="/emplois" className="inline-flex items-center gap-2 text-sm font-semibold text-primary">Voir les offres publiées sur la plateforme <ArrowRight size={14} /></Link>
+        {roleAtLeast(organization.my_role, 'recruiter') && (
+          <Link href={`${base}/offres/nouvelle`} className="inline-flex items-center gap-2 text-sm font-semibold text-primary">Publier une nouvelle offre <ArrowRight size={14} /></Link>
+        )}
       </div>
     </div>
   )

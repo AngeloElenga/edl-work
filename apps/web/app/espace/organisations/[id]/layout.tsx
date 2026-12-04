@@ -12,8 +12,10 @@ export default async function OrganizationLayout({ params, children }: { params:
 
   const base = `/espace/organisations/${organization.id}`
   const admin = roleAtLeast(organization.my_role, 'admin')
+  const recruiter = roleAtLeast(organization.my_role, 'recruiter')
   const tabs: OrganizationTab[] = [
     { href: base, label: 'Aperçu', exact: true },
+    ...(recruiter ? [{ href: `${base}/offres`, label: 'Offres' }, { href: `${base}/entretiens`, label: 'Entretiens' }] : []),
     { href: `${base}/equipe`, label: 'Équipe' },
     ...(admin ? [{ href: `${base}/profil`, label: 'Profil' }, { href: `${base}/verification`, label: 'Vérification' }] : []),
   ]

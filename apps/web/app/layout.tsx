@@ -22,7 +22,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   const [user, features] = await Promise.all([getCurrentUser(), getFeatures()])
 
   return (
-    <html lang="fr" className="bg-background" suppressHydrationWarning>
+    <html lang="fr" className="bg-background" data-scroll-behavior="smooth" suppressHydrationWarning>
       <head><ThemeScript /></head>
       <body className={`${GeistSans.variable} ${GeistMono.variable} font-sans antialiased`}>
         <SessionProvider user={user} features={features}>

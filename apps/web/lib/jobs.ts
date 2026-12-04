@@ -40,3 +40,53 @@ export function jobQuery(filters: JobFilters, overrides: JobFilters = {}): strin
   }
   return params.toString()
 }
+
+export const WORK_SCHEDULES = [
+  { value: 'full_time', label: 'Temps plein' },
+  { value: 'part_time', label: 'Temps partiel' },
+]
+
+export const SALARY_PERIODS = [
+  { value: 'month', label: 'par mois' },
+  { value: 'day', label: 'par jour' },
+  { value: 'hour', label: 'par heure' },
+  { value: 'mission', label: 'par mission' },
+]
+
+export const JOB_STATUS_STYLES: Record<string, string> = {
+  draft: 'bg-muted text-muted-foreground',
+  published: 'bg-accent text-foreground',
+  closed: 'bg-secondary text-primary',
+  suspended: 'bg-destructive/10 text-destructive',
+}
+
+/** Étapes que le recruteur peut choisir (le retrait reste réservé au candidat). */
+export const PIPELINE = [
+  { value: 'new', label: 'Nouvelles' },
+  { value: 'preselected', label: 'Présélection' },
+  { value: 'assessment', label: 'Évaluation' },
+  { value: 'interview_scheduled', label: 'Entretien programmé' },
+  { value: 'interview_done', label: 'Entretien effectué' },
+  { value: 'final_selection', label: 'Sélection finale' },
+  { value: 'offer', label: 'Offre' },
+  { value: 'hired', label: 'Recruté' },
+  { value: 'rejected', label: 'Refusée' },
+  { value: 'closed', label: 'Clôturée' },
+] as const
+
+export const INTERVIEW_TYPES = [
+  { value: 'in_person', label: 'En présentiel' },
+  { value: 'video', label: 'Visioconférence' },
+  { value: 'phone', label: 'Téléphone' },
+]
+
+export const RECOMMENDATIONS = [
+  { value: 'hire', label: 'À retenir' },
+  { value: 'maybe', label: 'À revoir' },
+  { value: 'no_hire', label: 'À ne pas retenir' },
+]
+
+/** Valeur d'un champ datetime-local (heure de Kinshasa, UTC+1 toute l'année) → ISO 8601. */
+export function kinshasaDateTime(value: string): string {
+  return `${value}:00+01:00`
+}
