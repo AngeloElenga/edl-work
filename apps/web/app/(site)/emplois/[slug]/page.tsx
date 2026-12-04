@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { ArrowLeft, BadgeCheck, BriefcaseBusiness, CalendarDays, GraduationCap, MapPin, Users, Wallet } from 'lucide-react'
+import { JobModeration } from '@/components/admin/job-moderation'
 import { JobActions } from '@/components/jobs/job-actions'
 import { formatDate, formatRelative, formatSalary } from '@/lib/format'
 import { serverData } from '@/lib/server/api'
@@ -81,6 +82,7 @@ export default async function JobPage({ params }: Props) {
             {job.application_deadline && <span className="flex gap-2"><CalendarDays size={17} className="shrink-0" />Jusqu’au {formatDate(job.application_deadline)}</span>}
           </div>
           <div className="mt-6"><JobActions job={job} /></div>
+          <JobModeration jobId={job.id} />
           <p className="mt-5 text-xs leading-5 text-muted-foreground">Un recruteur ne doit jamais vous demander d’argent pour postuler ou passer un entretien. Si c’est le cas, signalez l’offre.</p>
         </aside>
       </div>

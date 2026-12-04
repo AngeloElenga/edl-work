@@ -2,7 +2,7 @@
 
 import * as React from 'react'
 import Link from 'next/link'
-import { Bell, ChevronDown, LayoutDashboard, LogOut, Settings, UserRound } from 'lucide-react'
+import { Bell, ChevronDown, LayoutDashboard, LogOut, Settings, ShieldCheck, UserRound } from 'lucide-react'
 import { useSession } from '@/components/providers/session-provider'
 import { initials } from '@/lib/format'
 import { mediaUrl } from '@/lib/media'
@@ -32,6 +32,7 @@ export function UserMenu() {
     { href: '/espace/profil', label: 'Mon profil', icon: UserRound },
     { href: '/espace/notifications', label: 'Notifications', icon: Bell },
     { href: '/espace/parametres', label: 'Paramètres', icon: Settings },
+    ...(user.staff_roles.length > 0 ? [{ href: '/admin', label: 'Administration', icon: ShieldCheck }] : []),
   ]
 
   return (

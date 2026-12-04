@@ -220,7 +220,7 @@ Besoin → règles métier → données → migrations → modèles → validati
 | Élément | État |
 |---|---|
 | `apps/web` | Existe. Next.js 16 avec écrans d'aperçu (public, auth, candidat, recruteur, admin) sur **données fictives** (`lib/*-demo.ts`). Client API dans `lib/api/`. Audits dans `apps/web/docs/`. |
-| `apps/api` | Socle en place : `/api/v1`, format JSON commun (`docs/API.md`), table `users` EDL (EDL-ID, téléphone E.164, niveaux de confiance), rôles et permissions, 24 communes de Kinshasa, journal d'audit, traductions françaises, tests. **Module A1** écrit : inscription téléphone/e-mail + OTP, vérification, connexion mot de passe ou code, mot de passe oublié, appareils connectés, déconnexion à distance, historique des connexions. **Module A2** écrit : double authentification (obligatoire pour l'équipe EDL), ajout et changement vérifiés de l'e-mail et du téléphone, consentements historisés, profil personnel et professionnel (localisation commune/quartier/GPS, compétences, expériences, études, photo, visibilité par groupe, profil public). **Interrupteurs** écrits : 31 fonctionnalités (off / pilote / on), comptes pilotes, journal d'audit, commande `php artisan features`. **Organisations** écrites : entreprises et organismes de formation, membres et rôles, invitations, justificatifs privés, vérification à deux niveaux (immatriculée / activité), annuaire public, suspension. **EDL Jobs (partie 1)** écrit : offres (tous les champs du §B.1, USD/CDF, questions), recherche par filtres, commune et rayon GPS, offres sauvegardées, CV privés, candidatures, pipeline en 9 étapes historisé, Kanban, modération. **Entretiens** écrits : créneaux, confirmation, report, annulation, check-in QR signé (2 min), compte rendu et évaluation, rappels 24 h et 2 h. **Notifications** écrites : cloche dans l'application, lu/non lu, préférences e-mail/SMS par catégorie, branchées sur candidatures, entretiens, invitations et vérifications. **Back-office** écrit : tableau de bord des indicateurs, recherche et fiche utilisateur, suspension avec révocation des jetons, réactivation, rôles de l'équipe, signalements (utilisateurs → modération), consultation du journal d'audit. **Le backend du MVP Emploi est complet.** **Ensuite** : refonte d'`apps/web` (§7 bis) et branchement sur l'API via la couche serveur Next.js. Base MySQL InnoDB `edl_work`, tests sur `edl_work_test`. |
+| `apps/api` | Socle en place : `/api/v1`, format JSON commun (`docs/API.md`), table `users` EDL (EDL-ID, téléphone E.164, niveaux de confiance), rôles et permissions, 24 communes de Kinshasa, journal d'audit, traductions françaises, tests. **Module A1** écrit : inscription téléphone/e-mail + OTP, vérification, connexion mot de passe ou code, mot de passe oublié, appareils connectés, déconnexion à distance, historique des connexions. **Module A2** écrit : double authentification (obligatoire pour l'équipe EDL), ajout et changement vérifiés de l'e-mail et du téléphone, consentements historisés, profil personnel et professionnel (localisation commune/quartier/GPS, compétences, expériences, études, photo, visibilité par groupe, profil public). **Interrupteurs** écrits : 31 fonctionnalités (off / pilote / on), comptes pilotes, journal d'audit, commande `php artisan features`. **Organisations** écrites : entreprises et organismes de formation, membres et rôles, invitations, justificatifs privés, vérification à deux niveaux (immatriculée / activité), annuaire public, suspension. **EDL Jobs (partie 1)** écrit : offres (tous les champs du §B.1, USD/CDF, questions), recherche par filtres, commune et rayon GPS, offres sauvegardées, CV privés, candidatures, pipeline en 9 étapes historisé, Kanban, modération. **Entretiens** écrits : créneaux, confirmation, report, annulation, check-in QR signé (2 min), compte rendu et évaluation, rappels 24 h et 2 h. **Notifications** écrites : cloche dans l'application, lu/non lu, préférences e-mail/SMS par catégorie, branchées sur candidatures, entretiens, invitations et vérifications. **Back-office** écrit : tableau de bord des indicateurs, recherche et fiche utilisateur, suspension avec révocation des jetons, réactivation, rôles de l'équipe, signalements (utilisateurs → modération), consultation du journal d'audit. **Le backend du MVP Emploi est complet.** Ajouts : changement de mot de passe connecté, filtre En cours/Terminées des candidatures. **Frontend branché** (§7 bis) : candidat, recruteur, administration. **Ensuite** : tests de bout en bout, liste officielle des quartiers, puis modules suivants. Base MySQL InnoDB `edl_work`, tests sur `edl_work_test`. |
 | `apps/mobile` | Plus tard. |
 | Base de données | MySQL via WampServer, pas encore créée. |
 | Dépôt Git racine | À initialiser. |
@@ -233,43 +233,22 @@ Besoin → règles métier → données → migrations → modèles → validati
 
 ---
 
-## 7 bis. Structure cible du frontend `apps/web`
+## 7 bis. Frontend `apps/web` (réalisé)
 
-État actuel : un seul fichier `app/[...path]/page.tsx` aiguille toutes les URL vers des composants très longs (≈ 240 Ko de code compacté), alimentés par des données fictives. **Ce n'est pas une base professionnelle.**
-
-Décision : la refonte se fait **au moment où l'on branche le frontend sur l'API du module A**, pas avant. Chaque page est alors réécrite une fois, directement sur les vrais types de l'API, au lieu d'être restructurée sur des données fictives puis réécrite. Modèle de référence : `B:\online-sales-platform`.
+**Une seule application** avec toutes ses fonctionnalités (emplois, formations, services, identité, entreprises) : un compte, une barre de navigation, une cloche, un espace personnel. Pas de notion de « produits ». Design de la maquette d'origine conservé ; thème clair et sombre. Le mot « EDL » n'apparaît que dans le logo.
 
 ```text
-apps/web/
-├── app/
-│   ├── (public)/            # accueil, emplois, emplois/[slug], entreprises, formations, services, a-propos, contact, legal/[doc]
-│   ├── (auth)/              # connexion, inscription, verification, mot-de-passe-oublie, reinitialisation
-│   ├── candidat/            # tableau-de-bord, profil, candidatures, entretiens, offres-sauvegardees, parametres
-│   ├── recruteur/           # tableau-de-bord, entreprise, offres, offres/nouvelle, offres/[id], candidatures, entretiens, equipe, parametres
-│   ├── admin/               # tableau-de-bord, utilisateurs, entreprises, moderation, signalements, roles, journal
-│   ├── bff/                 # proxy serveur vers Laravel (session/[action], [...path]) : cookies httpOnly
-│   ├── layout.tsx, not-found.tsx, error.tsx, loading.tsx
-├── components/
-│   ├── ui/                  # composants shadcn de base
-│   ├── layout/              # header, footer, menus, sélecteur de commune
-│   ├── providers/           # auth, langue, devise, économie de données
-│   ├── auth/  jobs/  applications/  interviews/  organizations/
-│   ├── candidate/  recruiter/  admin/
-│   ├── maps/                # cartes et sélection de position (GPS)
-│   ├── ai/                  # assistants IA (rédaction d'offre, lecture de CV, correspondance)
-│   └── forms/
-├── hooks/                   # use-auth, use-geolocation, use-debounce…
-├── lib/
-│   ├── api/                 # client + un fichier par domaine (auth, jobs, applications…)
-│   ├── server/              # appels Laravel côté serveur uniquement
-│   ├── types/               # types alignés sur les ressources de l'API
-│   ├── geo.ts, format.ts, i18n.ts, utils.ts
-├── locales/                 # fr.json (puis en.json, ln.json)
-├── proxy.ts                 # redirections rapides selon la session (la sécurité reste dans Laravel)
-└── tests/
+app/
+├── (site)/          accueil, emplois (+[slug]), entreprises (+[slug]), profils/[edlId], formations, services, identite, a-propos, tarifs, contact, legal/[doc]
+├── (auth)/          connexion, inscription, verification, mot-de-passe-oublie
+├── espace/          tableau de bord, profil (+modifier), notifications, emploi/{candidatures,sauvegardes,entretiens},
+│                    parcours/{experiences,formation,competences,documents}, parametres (+securite),
+│                    organisations/{nouvelle,invitations,[id]/{offres,candidatures,entretiens(+scanner),equipe,profil,verification}}
+├── admin/           tableau de bord, utilisateurs, verifications, signalements, fonctionnalites, journal
+└── bff/             relais serveur vers Laravel (jeton dans un cookie httpOnly)
 ```
 
-Règles : une page = un fichier `page.tsx` court qui assemble des composants ; un composant par fichier, code lisible (pas de lignes compactées) ; aucune donnée fictive dans les pages branchées sur l'API ; URL en français.
+Règles : une page = un `page.tsx` court ; un composant par fichier ; aucune donnée fictive ; URL en français ; `/storage/*` relayé vers Laravel (photos, logos). L'ancienne maquette est dans `apps/web/legacy/` (hors compilation). Détails : `apps/web/README.md`.
 
 ---
 

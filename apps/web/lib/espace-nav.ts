@@ -4,7 +4,7 @@ import type { CurrentUser, FeatureMap, MyOrganization } from '@/lib/types/user'
  * Nom d'icône (et non le composant) : le menu est construit côté serveur puis
  * transmis à un composant client, qui ne peut recevoir que des données simples.
  */
-export type NavIcon = 'dashboard' | 'bell' | 'applications' | 'saved' | 'profile' | 'interviews' | 'experiences' | 'education' | 'skills' | 'documents' | 'settings' | 'security' | 'organization' | 'plus' | 'invitations'
+export type NavIcon = 'dashboard' | 'bell' | 'applications' | 'saved' | 'profile' | 'interviews' | 'experiences' | 'education' | 'skills' | 'documents' | 'settings' | 'security' | 'organization' | 'plus' | 'invitations' | 'users' | 'verification' | 'reports' | 'switches' | 'audit' | 'admin'
 
 export type NavItem = { href: string; label: string; icon: NavIcon; exact?: boolean }
 export type NavSection = { title: string; items: NavItem[] }
@@ -47,6 +47,10 @@ export function buildEspaceNav(user: CurrentUser, features: FeatureMap, organiza
     ],
   })
 
+  if (user.staff_roles.length > 0) {
+    sections.push({ title: 'ÉQUIPE', items: [{ href: '/admin', label: 'Administration', icon: 'admin' }] })
+  }
+
   sections.push(
     {
       title: 'MON PARCOURS',
@@ -67,4 +71,19 @@ export function buildEspaceNav(user: CurrentUser, features: FeatureMap, organiza
   )
 
   return sections
+}
+
+/** Menu de l'administration, selon les permissions de chaque membre de l'équipe. */
+export function buildAdminNav(user: CurrentUser): NavSection[] {
+  const can = (permission: string) => user.permissions.includes(permission)
+  const items: NavItem[] = [{ href: '/admin', label: 'Tableau de bord', icon: 'dashboard', exact: true }]
+  if (can('users.view')) items.push({ href: '/admin/utilisateurs', label: 'Utilisateurs', icon: 'users' })
+  if (can('organizations.verify')) items.push({ href: '/admin/verifications', label: 'Vérifications', icon: 'verification' })
+  if (can('reports.handle')) items.push({ href: '/admin/signalements', label: 'Signalements', icon: 'reports' })
+
+  const settings: NavItem[] = []
+  if (can('features.manage')) settings.push({ href: '/admin/fonctionnalites', label: 'Fonctionnalités', icon: 'switches' })
+  if (can('audit.view')) settings.push({ href: '/admin/journal', label: 'Journal d’audit', icon: 'audit' })
+
+  return [{ title: 'ADMINISTRATION', items }, ...(settings.length ? [{ title: 'PLATEFORME', items: settings }] : [])]
 }
