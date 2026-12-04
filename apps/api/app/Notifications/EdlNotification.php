@@ -28,7 +28,7 @@ abstract class EdlNotification extends Notification
 
     abstract public function body(): string;
 
-    /** Chemin de la page du frontend à ouvrir (ex. /candidat/candidatures/…). */
+    /** Chemin de la page du frontend à ouvrir (ex. /espace/emploi/candidatures/…). */
     public function link(): ?string
     {
         return null;

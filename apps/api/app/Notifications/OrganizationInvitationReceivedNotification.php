@@ -33,7 +33,7 @@ class OrganizationInvitationReceivedNotification extends EdlNotification
 
     public function link(): ?string
     {
-        return '/compte/invitations';
+        return '/espace/organisations/invitations';
     }
 
     public function meta(): array

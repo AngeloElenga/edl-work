@@ -53,7 +53,7 @@ class InterviewNotification extends EdlNotification
 
     public function link(): ?string
     {
-        return '/candidat/entretiens/'.$this->interview->public_id;
+        return '/espace/emploi/entretiens/'.$this->interview->public_id;
     }
 
     public function meta(): array

@@ -27,7 +27,9 @@ class ApplicationReceivedNotification extends EdlNotification
 
     public function link(): ?string
     {
-        return '/recruteur/candidatures/'.$this->application->public_id;
+        $organization = $this->application->jobOffer->loadMissing('organization')->organization;
+
+        return '/espace/organisations/'.$organization->public_id.'/candidatures/'.$this->application->public_id;
     }
 
     public function meta(): array

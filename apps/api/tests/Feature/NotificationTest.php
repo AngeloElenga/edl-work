@@ -76,7 +76,7 @@ class NotificationTest extends TestCase
         $response = $this->getJson('/api/v1/me/notifications')
             ->assertOk()
             ->assertJsonPath('data.0.title', 'Votre candidature : Présélection')
-            ->assertJsonPath('data.0.link', '/candidat/candidatures/'.$application->public_id);
+            ->assertJsonPath('data.0.link', '/espace/emploi/candidatures/'.$application->public_id);
 
         $this->assertStringNotContainsString('confidentiel', $response->getContent());
     }
@@ -155,6 +155,6 @@ class NotificationTest extends TestCase
         Sanctum::actingAs($this->candidate);
         $this->getJson('/api/v1/me/notifications')
             ->assertJsonPath('data.0.category', 'organizations')
-            ->assertJsonPath('data.0.link', '/compte/invitations');
+            ->assertJsonPath('data.0.link', '/espace/organisations/invitations');
     }
 }

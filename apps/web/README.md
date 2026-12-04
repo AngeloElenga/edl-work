@@ -1,20 +1,53 @@
-# EDL Work
+# EDL Work — application web
 
-Frontend Next.js pour EDL Work. Cette première étape comprend le site public, un catalogue d’exemples, les écrans de connexion et d’inscription et des aperçus d’espaces. Les offres et formations affichées sont des données de démonstration dans `lib/demo.ts`, sans lien avec des entreprises réelles.
+**Une seule application** avec toutes ses fonctionnalités (emplois, formations, services, identité professionnelle, entreprises) : un compte, une connexion, une barre de navigation, une cloche de notifications et un espace personnel communs. Chaque fonctionnalité s'ouvre avec son interrupteur côté Laravel (`GET /api/v1/features`).
 
-## Démarrage
+Le design est celui de la maquette d'origine ; thème clair et sombre (choix mémorisé sur l'appareil, sinon réglage du système).
 
-Installez les dépendances avec `pnpm install`, puis lancez `pnpm dev`. Configurez `NEXT_PUBLIC_API_URL` avec l’URL publique de l’API Laravel, par exemple `http://127.0.0.1:8000/api/v1`.
+## Démarrer
 
-## Intégration Laravel
+```bash
+cp .env.example .env.local   # EDL_API_URL=http://127.0.0.1:8000/api/v1
+npm install
+npm run dev                  # http://localhost:3000
+```
 
-`lib/api/client.ts` fournit une base typée avec erreurs, délai et cookies. Les contrats et endpoints doivent être confirmés avec le backend avant de remplacer les données de démonstration. Les formulaires ne simulent aucune opération réussie. Pour Sanctum en mode SPA, configurer les origines de confiance, CORS et les cookies côté Laravel. Le client proposé expose `authApi.csrf()` et transmet le cookie XSRF dans l’en-tête des mutations ; ce flux doit être testé avec le backend avant d’activer l’authentification. Voir `docs/api/authentication-api-contract.md`. La protection des données, les rôles et les permissions doivent être appliqués côté Laravel. Aucun espace de démonstration ne constitue un accès authentifié.
+L'API Laravel doit tourner (`php artisan serve` dans `apps/api`).
 
-Les autres modules, parcours métier, formulaires et opérations de persistance restent à implémenter et à connecter au backend. L’inventaire détaillé figure dans `docs/PROJECT_FUNCTIONALITY_AUDIT.md`.
+**Tester sur un téléphone** (même Wi-Fi) : `npm run dev:mobile`, puis ouvrir `https://<adresse IP du PC>:3000` sur le téléphone et accepter l'avertissement de certificat (certificat de développement). Le https est obligatoire pour que le navigateur demande l'autorisation de localisation.
 
-Les tests de transport isolés utilisent des réponses `fetch` simulées et ne valident pas Laravel :
+## Principes
 
-```sh
-pnpm exec tsc lib/api/client.ts lib/api/auth.ts lib/api/auth-types.ts lib/api/recruiter.ts lib/api/recruiter-types.ts --outDir /tmp/v0-edl-api-tests --module commonjs --target es2022 --lib es2022,dom --skipLibCheck --esModuleInterop
-EDL_API_TEST_DIR=/tmp/v0-edl-api-tests node --test tests/api-contract.test.cjs
+- **Pas d'appel direct du navigateur vers Laravel.** Le navigateur appelle `/bff/...` ; le serveur Next.js relaie vers Laravel avec le jeton Sanctum gardé dans un cookie `httpOnly` (`edl_token`). Les actions qui délivrent un jeton passent par `/bff/session/{login|verify|login-code|mfa|logout}`.
+- **Laravel décide des permissions.** Les menus ne sont qu'un confort ; `proxy.ts` ne fait que rediriger vers la connexion.
+- **Une page = un `page.tsx` court** qui assemble des composants ; un composant par fichier ; aucune donnée fictive.
+- **URL en français.**
+
+## Structure
+
+```text
+app/
+├── (site)/              # pages publiques avec la barre commune
+│   ├── page.tsx         # accueil
+│   ├── emplois/         # recherche (filtres, commune, autour de moi) et détail d'offre
+│   ├── entreprises/     # annuaire et fiche d'organisation
+│   ├── formations/ services/ identite/   # fonctionnalités pas encore ouvertes
+│   ├── a-propos/ tarifs/ contact/ legal/[doc]/
+├── (auth)/              # connexion, inscription, verification, mot-de-passe-oublie
+├── espace/              # espace personnel unique, menu par fonctionnalité
+│   ├── page.tsx         # tableau de bord
+│   ├── notifications/
+│   └── emploi/          # candidatures (+ détail), sauvegardes
+├── bff/                 # relais serveur vers Laravel
+components/
+├── ui/ layout/ providers/ theme/ common/
+├── auth/ jobs/ organizations/ espace/
+hooks/                   # use-action, use-countdown
+lib/
+├── api/client.ts        # appels navigateur → /bff
+├── server/              # appels Laravel côté serveur (jeton, session, interrupteurs)
+├── types/               # types alignés sur les ressources de l'API
+├── discover.ts          # pages de présentation des fonctionnalités à venir
+├── espace-nav.ts        # menu de l'espace selon profils, organisations, interrupteurs
+legacy/                  # ancienne maquette (données fictives), exclue de la compilation, à supprimer quand tout est rebranché
 ```

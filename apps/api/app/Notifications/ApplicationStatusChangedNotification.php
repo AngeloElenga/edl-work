@@ -39,7 +39,7 @@ class ApplicationStatusChangedNotification extends EdlNotification
 
     public function link(): ?string
     {
-        return '/candidat/candidatures/'.$this->application->public_id;
+        return '/espace/emploi/candidatures/'.$this->application->public_id;
     }
 
     public function meta(): array

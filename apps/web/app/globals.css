@@ -2,6 +2,8 @@
 @import 'tw-animate-css';
 @import './shadcn-tailwind.css';
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme inline {
   --color-background: var(--background); --color-foreground: var(--foreground);
   --color-card: var(--card); --color-card-foreground: var(--foreground);
@@ -11,10 +13,15 @@
   --color-accent: var(--accent); --color-accent-foreground: var(--foreground);
   --color-border: var(--border); --color-input: var(--border); --color-ring: var(--primary);
   --color-destructive: #b42318; --radius: .75rem;
+  --color-inverse: var(--inverse); --color-inverse-foreground: var(--inverse-foreground); --color-hero: var(--hero);
   --font-sans: var(--font-geist-sans), Arial, sans-serif;
   --font-mono: var(--font-geist-mono), monospace;
 }
-:root { --chart-1: var(--primary); --chart-2: #60b8b1; color-scheme: light; --background: #f5f8fc; --foreground: #102747; --card: #ffffff; --primary: #165edc; --primary-foreground: #ffffff; --secondary: #edf4ff; --muted: #f2f6fb; --muted-foreground: #63748a; --accent: #d8f3f1; --border: #e2eaf3; }
+:root { --chart-1: var(--primary); --chart-2: #60b8b1; color-scheme: light; --background: #f5f8fc; --foreground: #102747; --card: #ffffff; --primary: #165edc; --primary-foreground: #ffffff; --secondary: #edf4ff; --muted: #f2f6fb; --muted-foreground: #63748a; --accent: #d8f3f1; --border: #e2eaf3;
+  /* Zones toujours foncées (pied de page, bandeau d'appel) et fond du bandeau d'accueil. */
+  --inverse: #102747; --inverse-foreground: #ffffff; --hero: #edf4fd; }
+.dark { --chart-2: #4fa8a1; color-scheme: dark; --background: #0b1424; --foreground: #e6edf7; --card: #111d31; --primary: #4b8bf5; --primary-foreground: #ffffff; --secondary: #172a47; --muted: #15233a; --muted-foreground: #93a3b8; --accent: #143a3a; --border: #22324b;
+  --inverse: #070e1a; --inverse-foreground: #e6edf7; --hero: #0f1c31; }
 @layer base { * { @apply border-border; } body { @apply bg-background text-foreground font-sans antialiased; } button, a, input, select { @apply outline-ring/50; } }
 html { scroll-behavior: smooth; }
 .container-site { width: min(100% - 3rem, 1240px); margin-inline: auto; }

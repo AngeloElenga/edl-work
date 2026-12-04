@@ -1,9 +1,34 @@
 import type { Metadata, Viewport } from 'next'
-import { Geist, Geist_Mono } from 'next/font/google'
+import { GeistMono } from 'geist/font/mono'
+import { GeistSans } from 'geist/font/sans'
+import { SessionProvider } from '@/components/providers/session-provider'
+import { ThemeScript } from '@/components/theme/theme-script'
+import { getCurrentUser, getFeatures } from '@/lib/server/session'
 import './globals.css'
 
-const geist = Geist({ subsets: ['latin'], variable: '--font-geist-sans' })
-const geistMono = Geist_Mono({ subsets: ['latin'], variable: '--font-geist-mono' })
-export const metadata: Metadata = { title: 'EDL Work | Connecter les compétences aux opportunités', description: 'Emploi, formation et services professionnels en République démocratique du Congo.' }
-export const viewport: Viewport = { themeColor: '#f5f8fc' }
-export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) { return <html lang="fr" className="bg-background"><body className={`${geist.variable} ${geistMono.variable} font-sans antialiased`}>{children}</body></html> }
+export const metadata: Metadata = {
+  title: { default: 'EDL Work | Connecter les compétences aux opportunités', template: '%s | EDL Work' },
+  description: 'Emploi, formation et services professionnels en République démocratique du Congo.',
+}
+
+export const viewport: Viewport = {
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#f5f8fc' },
+    { media: '(prefers-color-scheme: dark)', color: '#0b1424' },
+  ],
+}
+
+export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  const [user, features] = await Promise.all([getCurrentUser(), getFeatures()])
+
+  return (
+    <html lang="fr" className="bg-background" suppressHydrationWarning>
+      <head><ThemeScript /></head>
+      <body className={`${GeistSans.variable} ${GeistMono.variable} font-sans antialiased`}>
+        <SessionProvider user={user} features={features}>
+          {children}
+        </SessionProvider>
+      </body>
+    </html>
+  )
+}

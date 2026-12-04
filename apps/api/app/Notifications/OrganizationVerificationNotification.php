@@ -34,6 +34,6 @@ class OrganizationVerificationNotification extends EdlNotification
 
     public function link(): ?string
     {
-        return '/recruteur/entreprise/'.$this->organization->public_id;
+        return '/espace/organisations/'.$this->organization->public_id;
     }
 }

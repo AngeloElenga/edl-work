@@ -1,0 +1,104 @@
+import type { Metadata } from 'next'
+import Link from 'next/link'
+import { ArrowRight, Bell, Bookmark, BriefcaseBusiness, Clock3, FileText, PartyPopper } from 'lucide-react'
+import { ApplicationStatusBadge } from '@/components/espace/application-status-badge'
+import { JobCard } from '@/components/jobs/job-card'
+import { Alert } from '@/components/ui/alert'
+import { formatRelative, initials } from '@/lib/format'
+import { serverApi, serverData } from '@/lib/server/api'
+import { getCurrentUser, getFeatures } from '@/lib/server/session'
+import type { Paginated } from '@/lib/types/api'
+import type { MyApplication } from '@/lib/types/applications'
+import type { Job } from '@/lib/types/jobs'
+
+export const metadata: Metadata = { title: 'Mon espace' }
+
+export default async function EspacePage({ searchParams }: { searchParams: Promise<{ bienvenue?: string }> }) {
+  const [user, features, { bienvenue }] = await Promise.all([getCurrentUser(), getFeatures(), searchParams])
+  if (!user) return null
+
+  const [applications, saved, unread, latest] = await Promise.all([
+    features.jobs ? serverApi<Paginated<MyApplication>>('/me/applications') : null,
+    features.jobs ? serverData<Job[]>('/me/saved-jobs') : null,
+    serverData<{ unread: number }>('/me/notifications/unread-count'),
+    features.jobs ? serverApi<Paginated<Job>>('/jobs?per_page=2', { auth: false, revalidate: 60 }) : null,
+  ])
+
+  const all = applications?.data ?? []
+  const inProgress = all.filter((application) => !application.is_final)
+  const stats = [
+    { label: 'Candidatures envoyées', value: applications?.meta.total ?? 0, icon: FileText, href: '/espace/emploi/candidatures', note: 'Voir mes candidatures' },
+    { label: 'En cours d’examen', value: inProgress.length, icon: Clock3, href: '/espace/emploi/candidatures', note: 'Suivre mes candidatures' },
+    { label: 'Notifications non lues', value: unread?.unread ?? 0, icon: Bell, href: '/espace/notifications', note: 'Voir mes notifications' },
+    { label: 'Emplois enregistrés', value: saved?.length ?? 0, icon: Bookmark, href: '/espace/emploi/sauvegardes', note: 'Voir mes favoris' },
+  ]
+
+  return (
+    <>
+      {bienvenue && (
+        <Alert tone="success" className="mb-6"><PartyPopper className="mr-1 inline size-4" aria-hidden />Bienvenue, {user.first_name} ! Votre identifiant est <strong className="font-mono">{user.edl_id}</strong>.</Alert>
+      )}
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="text-xs font-bold tracking-[.13em] text-primary">VOTRE ESPACE PERSONNEL</p>
+          <h1 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">Bonjour {user.first_name} <span className="text-primary">!</span></h1>
+          <p className="mt-2 text-sm leading-6 text-muted-foreground">Voici ce qui se passe dans votre parcours professionnel.</p>
+        </div>
+        <Link href="/emplois" className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground hover:opacity-90"><BriefcaseBusiness size={16} /> Explorer les emplois</Link>
+      </div>
+
+      <div className="mt-7 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {stats.map(({ label, value, icon: Icon, href, note }) => (
+          <Link href={href} key={label} className="group rounded-xl border border-border bg-card p-5 transition-shadow hover:shadow-lg hover:shadow-primary/5">
+            <div className="flex items-center justify-between">
+              <span className="flex size-10 items-center justify-center rounded-lg bg-secondary text-primary"><Icon size={19} /></span>
+              <ArrowRight size={16} className="text-muted-foreground group-hover:text-primary" />
+            </div>
+            <p className="mt-4 text-3xl font-bold tracking-tight">{String(value).padStart(2, '0')}</p>
+            <p className="mt-1 text-sm font-semibold">{label}</p>
+            <p className="mt-3 text-xs text-muted-foreground">{note}</p>
+          </Link>
+        ))}
+      </div>
+
+      <div className="mt-7 grid items-start gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(290px,1fr)]">
+        <section className="rounded-xl border border-border bg-card">
+          <div className="flex items-start justify-between gap-4 border-b border-border p-5 sm:p-6">
+            <div>
+              <h2 className="text-lg font-bold">Mes candidatures récentes</h2>
+              <p className="mt-1 text-sm text-muted-foreground">Suivez l’évolution de vos démarches.</p>
+            </div>
+            <Link href="/espace/emploi/candidatures" className="shrink-0 text-sm font-semibold text-primary">Tout voir <ArrowRight className="inline" size={15} /></Link>
+          </div>
+          {all.length > 0 ? (
+            <div className="divide-y divide-border">
+              {all.slice(0, 4).map((application) => (
+                <Link href={`/espace/emploi/candidatures/${application.id}`} key={application.id} className="flex items-center gap-3 p-5 transition-colors hover:bg-muted/60 sm:px-6">
+                  <span className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-secondary text-xs font-bold text-primary">{initials(application.job.organization)}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-bold">{application.job.title}</span>
+                    <span className="mt-1 block truncate text-xs text-muted-foreground">{application.job.organization} · {formatRelative(application.applied_at)}</span>
+                  </span>
+                  <ApplicationStatusBadge status={application.status} label={application.status_label} />
+                </Link>
+              ))}
+            </div>
+          ) : (
+            <div className="p-8 text-center">
+              <p className="font-semibold">Aucune candidature pour l’instant.</p>
+              <Link href="/emplois" className="mt-2 inline-block text-sm font-semibold text-primary">Trouver une offre →</Link>
+            </div>
+          )}
+        </section>
+
+        <section className="rounded-xl border border-border bg-card p-5 sm:p-6">
+          <h2 className="text-lg font-bold">Offres récentes</h2>
+          <p className="mt-1 text-sm text-muted-foreground">Les dernières opportunités publiées.</p>
+          <div className="mt-5 flex flex-col gap-4">
+            {latest?.data.length ? latest.data.map((job) => <JobCard key={job.id} job={job} />) : <p className="text-sm text-muted-foreground">Aucune offre pour le moment.</p>}
+          </div>
+        </section>
+      </div>
+    </>
+  )
+}

@@ -1,0 +1,21 @@
+/** Secteurs d'activité, alignés sur config/edl.php (organizations.sectors). */
+export const SECTORS: Record<string, string> = {
+  agriculture: 'Agriculture et élevage',
+  administration: 'Administration publique',
+  btp: 'Construction et BTP',
+  commerce: 'Commerce et distribution',
+  education: 'Éducation et formation',
+  energie: 'Énergie et eau',
+  finance: 'Banque, finance et assurance',
+  hotellerie: 'Hôtellerie et restauration',
+  industrie: 'Industrie et production',
+  informatique: 'Informatique et numérique',
+  medias: 'Médias et communication',
+  mines: 'Mines et hydrocarbures',
+  ong: 'ONG et organisations internationales',
+  sante: 'Santé',
+  services: 'Services aux entreprises',
+  telecoms: 'Télécommunications',
+  transport: 'Transport et logistique',
+  autre: 'Autre secteur',
+}
