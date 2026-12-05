@@ -36,6 +36,11 @@ class SuggestionController extends Controller
             throw new ApiException('Les comptes de l’équipe d’administration n’ont pas de suggestions d’offres.', 'staff_account', 403);
         }
 
+        // Un compte qui recrute ne cherche pas d'emploi.
+        if ($user->isRecruiterAccount()) {
+            return ApiResponse::success([]);
+        }
+
         $user->load(['profile', 'skills', 'experiences', 'educations']);
         $travel = $this->features->enabled('geo_travel_time', $user);
 

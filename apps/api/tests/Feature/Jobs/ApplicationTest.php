@@ -89,9 +89,17 @@ class ApplicationTest extends JobTestCase
 
     public function test_members_cannot_apply_to_their_own_organization(): void
     {
-        Sanctum::actingAs($this->recruiter);
-
+        // Simple membre (pas de rôle de recrutement) : il peut chercher un emploi, mais pas chez lui.
+        $employee = User::factory()->create();
+        $this->addMember($this->company, $employee, OrganizationRole::Member);
+        Sanctum::actingAs($employee);
+        $this->getJson('/api/v1/jobs/'.$this->job->slug)->assertJsonPath('data.apply_blocked', 'own_organization');
         $this->apply()->assertUnprocessable()->assertJsonPath('code', 'own_organization');
+
+        // Le recruteur, lui, ne postule nulle part avec ce compte.
+        Sanctum::actingAs($this->recruiter);
+        $this->getJson('/api/v1/jobs/'.$this->job->slug)->assertJsonPath('data.apply_blocked', 'own_organization');
+        $this->apply()->assertForbidden()->assertJsonPath('code', 'recruiter_account');
     }
 
     public function test_a_resume_of_another_user_cannot_be_attached(): void

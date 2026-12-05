@@ -47,6 +47,12 @@ class CurrentUserResource extends JsonResource
                 ->filter(fn (string $role) => in_array($role, PlatformRole::values(PlatformRole::staff()), true))
                 ->values(),
             'permissions' => $this->getAllPermissions()->pluck('name')->values(),
+            // Ce que le compte peut faire : sert à construire les menus (Laravel vérifie chaque action).
+            'capabilities' => [
+                'seek_jobs' => $this->canSeekJobs(),
+                'recruit' => ! $this->isStaff() && $this->isRecruiterAccount(),
+                'teach' => $this->teaches(),
+            ],
             'created_at' => $this->created_at?->toIso8601String(),
         ];
     }

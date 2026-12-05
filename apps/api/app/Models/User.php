@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\OrganizationRole;
 use App\Enums\PlatformRole;
 use App\Enums\TrustLevel;
 use App\Enums\UserStatus;
@@ -228,5 +229,41 @@ class User extends Authenticatable
     public function isStaff(): bool
     {
         return $this->hasAnyRole(PlatformRole::values(PlatformRole::staff()));
+    }
+
+    /**
+     * Compte qui recrute : profil recruteur, ou rôle de recrutement (propriétaire, administrateur, recruteur)
+     * dans une organisation. Il agit pour l'organisation et ne cherche pas d'emploi avec ce compte.
+     */
+    public function isRecruiterAccount(): bool
+    {
+        if ($this->hasRole(PlatformRole::Employer->value)) {
+            return true;
+        }
+
+        return OrganizationMember::where('user_id', $this->id)
+            ->whereIn('role', [OrganizationRole::Owner->value, OrganizationRole::Admin->value, OrganizationRole::Recruiter->value])
+            ->exists();
+    }
+
+    /** Recherche d'emploi : comptes personnels qui ne recrutent pas. */
+    public function canSeekJobs(): bool
+    {
+        return ! $this->isStaff() && ! $this->isRecruiterAccount();
+    }
+
+    /** Enseigne : profil formateur, formateur d'au moins une formation, ou gestionnaire d'un organisme de formation. */
+    public function teaches(): bool
+    {
+        if ($this->isStaff()) {
+            return false;
+        }
+
+        return $this->hasRole(PlatformRole::Trainer->value)
+            || \Illuminate\Support\Facades\DB::table('course_instructors')->where('user_id', $this->id)->exists()
+            || OrganizationMember::where('user_id', $this->id)
+                ->whereIn('role', [OrganizationRole::Owner->value, OrganizationRole::Admin->value, OrganizationRole::Recruiter->value])
+                ->whereHas('organization', fn ($q) => $q->where('type', 'training_organization'))
+                ->exists();
     }
 }

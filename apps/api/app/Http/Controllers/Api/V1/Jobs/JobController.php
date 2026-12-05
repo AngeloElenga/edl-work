@@ -112,11 +112,18 @@ class JobController extends Controller
         $extra = $user ? [
             'saved' => $user->savedJobs()->whereKey($job->id)->exists(),
             'applied' => $job->applications()->where('user_id', $user->id)->exists(),
+            // Raison pour laquelle ce compte ne peut pas postuler (null : il peut). Laravel la revérifie à l'envoi.
+            'apply_blocked' => match (true) {
+                $user->isStaff() => 'staff_account',
+                $job->organization->roleOf($user) !== null => 'own_organization',
+                $user->isRecruiterAccount() => 'recruiter_account',
+                default => null,
+            },
         ] : [];
 
         // Correspondance avec son propre profil (pas pour l'équipe d'administration).
         $features = app(Features::class);
-        if ($user && ! $user->isStaff() && $features->enabled('ai_matching', $user)) {
+        if ($user && $user->canSeekJobs() && $features->enabled('ai_matching', $user)) {
             $user->load(['profile', 'skills', 'experiences', 'educations']);
             $extra['match'] = app(MatchingService::class)->match($user, $job, $features->enabled('geo_travel_time', $user));
         }

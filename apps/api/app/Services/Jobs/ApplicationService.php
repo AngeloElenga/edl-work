@@ -30,6 +30,10 @@ class ApplicationService
             throw new ApiException('Un compte de l’équipe d’administration ne peut pas postuler. Utilisez un compte personnel.', 'staff_account', 403);
         }
 
+        if ($candidate->isRecruiterAccount()) {
+            throw new ApiException('Un compte qui recrute pour une organisation ne postule pas aux offres. Pour chercher un emploi, transférez ou quittez votre rôle de recrutement, puis choisissez le profil Candidat.', 'recruiter_account', 403);
+        }
+
         if (! $job->isOpen()) {
             throw new ApiException('Cette offre n’accepte plus de candidatures.', 'job_closed', 422);
         }

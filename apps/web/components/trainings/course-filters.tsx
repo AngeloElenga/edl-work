@@ -5,17 +5,8 @@ import { useRouter } from 'next/navigation'
 import { MapPin, Search } from 'lucide-react'
 import { CitySelect } from '@/components/jobs/job-filters'
 import { COURSE_FORMATS, COURSE_LEVELS } from '@/lib/trainings'
+import { courseQuery, type CourseFilters } from '@/lib/trainings'
 import type { City } from '@/lib/types/jobs'
-
-export type CourseFilters = Partial<Record<'q' | 'category_id' | 'format' | 'level' | 'price' | 'city_id' | 'certificate' | 'sort' | 'page', string>>
-
-export const COURSE_FILTER_KEYS = ['q', 'category_id', 'format', 'level', 'price', 'city_id', 'certificate', 'sort', 'page'] as const
-
-export function courseQuery(filters: CourseFilters, overrides: CourseFilters = {}): string {
-  const params = new URLSearchParams()
-  for (const [key, value] of Object.entries({ ...filters, ...overrides })) if (value) params.set(key, value)
-  return params.toString()
-}
 
 const select = 'h-10 rounded-lg border border-border bg-card px-3 text-sm text-foreground outline-none focus-visible:border-primary'
 

@@ -1,13 +1,14 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { ArrowRight, Bell, Bookmark, BriefcaseBusiness, Building2, Clock3, FileText, PartyPopper } from 'lucide-react'
+import { ArrowRight, Bell, Bookmark, BriefcaseBusiness, Building2, CalendarDays, Clock3, FileText, PartyPopper, Presentation } from 'lucide-react'
 import { ApplicationStatusBadge } from '@/components/espace/application-status-badge'
 import { JobCard } from '@/components/jobs/job-card'
 import { Alert } from '@/components/ui/alert'
-import { formatRelative, initials } from '@/lib/format'
+import { formatDateTime, formatRelative, initials } from '@/lib/format'
 import { serverApi, serverData } from '@/lib/server/api'
 import { ProgressBar } from '@/components/trainings/progress-bar'
-import type { Enrollment } from '@/lib/types/trainings'
+import type { Enrollment, ManagedCourse } from '@/lib/types/trainings'
+import { roleAtLeast } from '@/lib/organizations'
 import { redirect } from 'next/navigation'
 import { OrganizationLogo } from '@/components/jobs/organization-logo'
 import { isStaffAccount } from '@/lib/account'
@@ -26,7 +27,9 @@ export default async function EspacePage({ searchParams }: { searchParams: Promi
   // L'équipe d'administration travaille dans /admin.
   if (isStaffAccount(user)) redirect('/admin')
 
-  const candidate = user.profiles.includes('candidate') && features.jobs === true
+  // Un compte qui recrute pour une organisation ne cherche pas d'emploi.
+  const candidate = user.profiles.includes('candidate') && user.capabilities.seek_jobs && features.jobs === true
+  const teacher = user.capabilities.teach && features.trainings === true
   const [applications, active, saved, unread, latest, organizations] = await Promise.all([
     candidate ? serverApi<Paginated<MyApplication>>('/me/applications') : null,
     candidate ? serverApi<Paginated<MyApplication>>('/me/applications?state=active') : null,
@@ -36,8 +39,12 @@ export default async function EspacePage({ searchParams }: { searchParams: Promi
     serverData<MyOrganization[]>('/me/organizations'),
   ])
   const suggestions = candidate && features.ai_matching ? await serverData<{ job: Job; match: Match }[]>('/me/job-suggestions') : null
-  const recruiter = user.profiles.includes('employer') || (organizations?.length ?? 0) > 0
-  const trainings = features.trainings ? await serverApi<Paginated<Enrollment>>('/me/enrollments?state=active') : null
+  const recruiter = user.capabilities.recruit || (organizations?.length ?? 0) > 0
+  const [trainings, teaching] = await Promise.all([
+    features.trainings ? serverApi<Paginated<Enrollment>>('/me/enrollments?state=active') : null,
+    teacher ? serverApi<Paginated<ManagedCourse>>('/me/teaching') : null,
+  ])
+  const hiring = (organizations ?? []).filter((organization) => organization.type !== 'training_organization' && roleAtLeast(organization.my_role, 'recruiter'))
 
   const all = applications?.data ?? []
   const stats = [
@@ -59,7 +66,8 @@ export default async function EspacePage({ searchParams }: { searchParams: Promi
           <p className="mt-2 text-sm leading-6 text-muted-foreground">Voici ce qui se passe dans votre parcours professionnel.</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          {recruiter && <Link href={organizations?.length ? `/espace/organisations/${organizations[0].id}/offres/nouvelle` : '/espace/organisations/nouvelle'} className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-3 text-sm font-semibold hover:bg-muted"><Building2 size={16} /> {organizations?.length ? 'Publier une offre' : 'Créer mon entreprise'}</Link>}
+          {recruiter && features.jobs && (hiring.length > 0 || !organizations?.length) && <Link href={hiring.length ? `/espace/organisations/${hiring[0].id}/offres/nouvelle` : '/espace/organisations/nouvelle'} className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-3 text-sm font-semibold hover:bg-muted"><Building2 size={16} /> {hiring.length ? 'Publier une offre' : 'Créer mon organisation'}</Link>}
+          {teacher && <Link href="/espace/enseignement" className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-3 text-sm font-semibold hover:bg-muted"><Presentation size={16} /> Mes formations animées</Link>}
           {candidate && <Link href="/emplois" className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground hover:opacity-90"><BriefcaseBusiness size={16} /> Explorer les emplois</Link>}
         </div>
       </div>
@@ -81,7 +89,29 @@ export default async function EspacePage({ searchParams }: { searchParams: Promi
               ))}
             </div>
           ) : (
-            <p className="mt-4 text-sm text-muted-foreground">Créez votre entreprise pour publier des offres, ou acceptez l’invitation d’une organisation. <Link href="/espace/organisations/nouvelle" className="font-semibold text-primary">Créer mon entreprise</Link></p>
+            <p className="mt-4 text-sm text-muted-foreground">Créez votre organisation pour publier des offres, ou acceptez l’invitation d’une organisation. <Link href="/espace/organisations/nouvelle" className="font-semibold text-primary">Créer mon organisation</Link></p>
+          )}
+        </section>
+      )}
+
+      {teacher && (
+        <section className="mt-7 rounded-xl border border-border bg-card p-5 sm:p-6">
+          <div className="flex items-start justify-between gap-3">
+            <div><h2 className="text-lg font-bold">Enseignement</h2><p className="mt-1 text-sm text-muted-foreground">Les formations que vous animez et vos prochaines séances.</p></div>
+            <Link href="/espace/enseignement" className="shrink-0 text-sm font-semibold text-primary">Tout voir</Link>
+          </div>
+          {teaching?.data.length ? (
+            <div className="mt-5 grid gap-3 md:grid-cols-2">
+              {teaching.data.slice(0, 4).map((course) => (
+                <Link key={course.id} href={`/espace/organisations/${course.organization.id}/formations/${course.id}`} className="rounded-lg border border-border p-4 hover:bg-muted/60">
+                  <span className="block truncate text-sm font-bold">{course.title}</span>
+                  <span className="mt-1 block truncate text-xs text-muted-foreground">{course.organization.name} · {course.status_label} · {course.enrollments_count ?? 0} inscrit(s)</span>
+                  {course.next_session && <span className="mt-2 flex items-center gap-1.5 text-xs font-semibold text-primary"><CalendarDays size={13} />{formatDateTime(course.next_session.starts_at)}</span>}
+                </Link>
+              ))}
+            </div>
+          ) : (
+            <p className="mt-4 text-sm text-muted-foreground">Aucune formation ne vous est encore confiée. <Link href="/espace/enseignement" className="font-semibold text-primary">Voir comment commencer</Link></p>
           )}
         </section>
       )}
@@ -176,11 +206,14 @@ export default async function EspacePage({ searchParams }: { searchParams: Promi
       </div>
       </>}
 
-      {!candidate && !recruiter && (
+      {!candidate && !recruiter && !teacher && !trainings?.data.length && (
         <section className="mt-7 rounded-xl border border-border bg-card p-6">
           <h2 className="text-lg font-bold">Que voulez-vous faire ?</h2>
-          <p className="mt-2 text-sm text-muted-foreground">Ajoutez le profil « Candidat » pour postuler aux offres, ou « Recruteur » pour publier des offres.</p>
-          <Link href="/espace/parametres#profils" className="mt-4 inline-flex text-sm font-semibold text-primary">Choisir mes profils →</Link>
+          <p className="mt-2 text-sm text-muted-foreground">Choisissez vos profils : « Candidat » pour postuler aux offres, « Recruteur » pour en publier, « Formateur » pour enseigner, « Apprenant » pour suivre des formations.</p>
+          <div className="mt-4 flex flex-wrap gap-4">
+            <Link href="/espace/parametres#profils" className="inline-flex text-sm font-semibold text-primary">Choisir mes profils →</Link>
+            {features.trainings && <Link href="/formations" className="inline-flex text-sm font-semibold text-primary">Parcourir les formations →</Link>}
+          </div>
         </section>
       )}
     </>

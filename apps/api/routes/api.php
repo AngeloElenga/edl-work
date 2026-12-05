@@ -246,6 +246,7 @@ Route::prefix('v1')->name('v1.')->group(function () {
             Route::get('me/saved-courses', [Trainings\CourseController::class, 'saved'])->name('me.saved-courses');
             Route::get('me/course-suggestions', [Trainings\SuggestionController::class, 'index'])->name('me.course-suggestions');
             Route::get('me/certificates', [Trainings\LearningController::class, 'certificates'])->name('me.certificates');
+            Route::get('me/teaching', [Trainings\CourseManageController::class, 'teaching'])->name('me.teaching');
             Route::get('me/enrollments', [Trainings\LearningController::class, 'index'])->name('me.enrollments.index');
             Route::prefix('me/enrollments/{enrollment}')->name('me.enrollments.')->group(function () {
                 Route::get('/', [Trainings\LearningController::class, 'show'])->name('show');

@@ -78,3 +78,14 @@ export function duration(minutes: number): string {
   const rest = minutes % 60
   return rest ? `${hours} h ${rest}` : `${hours} h`
 }
+
+export type CourseFilters = Partial<Record<'q' | 'category_id' | 'format' | 'level' | 'price' | 'city_id' | 'certificate' | 'sort' | 'page', string>>
+
+export const COURSE_FILTER_KEYS = ['q', 'category_id', 'format', 'level', 'price', 'city_id', 'certificate', 'sort', 'page'] as const
+
+export function courseQuery(filters: CourseFilters, overrides: CourseFilters = {}): string {
+  const params = new URLSearchParams()
+  for (const [key, value] of Object.entries({ ...filters, ...overrides })) if (value) params.set(key, value)
+  return params.toString()
+}
+

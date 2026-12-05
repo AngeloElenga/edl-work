@@ -65,6 +65,18 @@ Un même compte (un EDL-ID) peut cumuler plusieurs profils. Pas de colonne `role
 
 Rôles d'un membre au sein d'une organisation : `owner`, `admin`, `recruiter`, `member` (liste extensible). Une organisation n'accède jamais aux données d'une autre.
 
+« Propriétaire » (`owner`) = **gestionnaire principal du compte de l'organisation sur la plateforme**, pas le propriétaire juridique. Pour une grande institution (ex. une banque), c'est la personne mandatée (RH, communication) ; la propriété se **transfère** quand elle change de poste.
+
+### 3.2 bis Ce que peut faire un compte (`capabilities` dans `/me`)
+
+| Capacité | Qui | Effet |
+|---|---|---|
+| `recruit` | profil Recruteur, ou rôle owner/admin/recruiter dans une organisation | rubriques Organisations ; **ne postule pas**, pas de suggestions d'emploi ; Candidat et Recruteur exclusifs |
+| `seek_jobs` | compte personnel qui ne recrute pas | rubriques Emploi (candidatures, favoris, entretiens) |
+| `teach` | profil Formateur, formateur désigné d'une formation, ou gestionnaire d'un organisme de formation | rubrique Enseignement (`/espace/enseignement`, `GET /me/teaching`) |
+
+Personne ne postule à une offre de sa propre organisation, même simple membre (`own_organization`). Les comptes de l'équipe EDL ne postulent pas (`staff_account`). La fiche d'une offre renvoie `apply_blocked` pour afficher la raison.
+
 ### 3.3 Équipe EDL (back-office)
 
 | Libellé | Clé technique |
@@ -269,3 +281,4 @@ Règles : une page = un `page.tsx` court ; un composant par fichier ; aucune don
 | 2026-12-03 | **IA** intégrée de façon transversale, dès la Phase 1 (§5.4), humain toujours décideur. |
 | 2026-12-05 | L'application couvre **toute la RDC** dès maintenant : ville, puis commune et quartier selon les listes disponibles, localité libre sinon ; référentiel complété depuis l'administration. IA de test via Gemini (AI Studio) et Grok, avec données fictives uniquement tant que l'offre est gratuite. |
 | 2026-12-05 | Formations : l'organisme confirme lui-même les règlements reçus tant que le module Finances n'existe pas ; attestations délivrées par l'organisme (participation, fin de formation, réussite), jamais présentées comme diplômes d'État. |
+| 2026-12-05 | Un compte qui recrute pour une organisation ne cherche pas d'emploi (confidentialité, conflits d'intérêts) ; personne ne postule chez sa propre organisation ; « propriétaire » = gestionnaire du compte de l'organisation, transférable. Espace formateur « Enseignement ». |

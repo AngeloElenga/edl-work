@@ -50,6 +50,8 @@ export type Job = {
   /** Présents seulement si le visiteur est connecté. */
   saved?: boolean
   applied?: boolean
+  /** Raison pour laquelle le compte connecté ne peut pas postuler (absent ou null : il peut). */
+  apply_blocked?: 'staff_account' | 'own_organization' | 'recruiter_account' | null
   match?: Match
 }
 

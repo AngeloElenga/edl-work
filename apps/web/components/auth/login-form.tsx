@@ -43,8 +43,8 @@ export function LoginForm({ redirectTo }: { redirectTo: string | null }) {
     }
     // Une page demandée (ex. une offre) d'abord ; sinon l'espace de l'utilisateur, ou /admin pour l'équipe.
     const user = body.data.user
-    router.replace(user && redirectTo?.startsWith('/admin') && !user.staff_roles.length ? '/espace' : redirectTo ?? (user ? homeFor(user) : '/espace'))
-    router.refresh()
+    // Chargement complet : toute l'application repart avec la nouvelle session (en-tête, menus, droits).
+    window.location.replace(user && redirectTo?.startsWith('/admin') && !user.staff_roles.length ? '/espace' : redirectTo ?? (user ? homeFor(user) : '/espace'))
   }
 
   const submitCredentials = (event: React.FormEvent) => {

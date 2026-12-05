@@ -22,3 +22,13 @@ export const PROFILE_CHOICES = [
   { key: 'provider', label: 'Je propose mes services', text: 'Prestataire' },
   { key: 'trainer', label: 'Je donne des formations', text: 'Formateur' },
 ] as const
+
+/** Candidat et Recruteur s'excluent : un compte qui recrute pour une organisation ne cherche pas d'emploi. */
+export const EXCLUSIVE_PROFILES: Partial<Record<string, string>> = { candidate: 'employer', employer: 'candidate' }
+
+/** Coche ou décoche un profil ; cocher l'un des deux profils exclusifs retire l'autre. */
+export function toggleProfileChoice<K extends string>(current: K[], key: K): K[] {
+  if (current.includes(key)) return current.filter((item) => item !== key)
+  const excluded = EXCLUSIVE_PROFILES[key]
+  return [...current.filter((item) => item !== excluded), key]
+}

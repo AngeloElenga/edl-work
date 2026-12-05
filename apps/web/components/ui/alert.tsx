@@ -1,11 +1,12 @@
 import * as React from 'react'
-import { AlertCircle, CheckCircle2, Info } from 'lucide-react'
+import { AlertCircle, AlertTriangle, CheckCircle2, Info } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 const styles = {
   error: { box: 'border-destructive/25 bg-destructive/5 text-destructive', icon: AlertCircle },
   success: { box: 'border-emerald-600/25 bg-emerald-50 text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-300', icon: CheckCircle2 },
   info: { box: 'border-primary/20 bg-secondary text-foreground', icon: Info },
+  warning: { box: 'border-amber-500/30 bg-amber-50 text-amber-900 dark:bg-amber-500/10 dark:text-amber-200', icon: AlertTriangle },
 }
 
 export function Alert({ tone = 'info', className, children }: { tone?: keyof typeof styles; className?: string; children: React.ReactNode }) {

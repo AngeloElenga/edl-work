@@ -63,7 +63,7 @@ export default async function ProfilePage() {
               {profile.experiences.length ? profile.experiences.map((experience) => <ExperienceItem key={experience.id} experience={experience} />) : <p className="text-sm text-muted-foreground">Aucune expérience ajoutée.</p>}
             </div>
           </Section>
-          <Section title="Formation" href="/espace/parcours/formation" link="Gérer">
+          <Section title="Études et diplômes" href="/espace/parcours/formation" link="Gérer">
             <div className="mt-5 flex flex-col gap-6">
               {profile.educations.length ? profile.educations.map((education) => <EducationItem key={education.id} education={education} />) : <p className="text-sm text-muted-foreground">Aucune formation ajoutée.</p>}
             </div>

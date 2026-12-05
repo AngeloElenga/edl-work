@@ -59,6 +59,25 @@ class CourseManageController extends Controller
         return CourseManageResource::collection($courses)->response();
     }
 
+    /** Formations que la personne anime ou gère, toutes organisations confondues (espace du formateur). */
+    public function teaching(Request $request): JsonResponse
+    {
+        $user = $request->user();
+        $managed = $user->organizations()
+            ->wherePivotIn('role', [\App\Enums\OrganizationRole::Owner->value, \App\Enums\OrganizationRole::Admin->value, \App\Enums\OrganizationRole::Recruiter->value])
+            ->pluck('organizations.id');
+
+        $courses = CourseController::withCard(Course::query())
+            ->where(fn ($q) => $q->whereIn('organization_id', $managed)->orWhereHas('instructors', fn ($i) => $i->whereKey($user->id)))
+            ->whereHas('organization', fn ($q) => $q->where('status', Organization::STATUS_ACTIVE))
+            ->withCount(['lessons', 'sessions', 'enrollments' => fn ($q) => $q->where('status', '!=', EnrollmentStatus::Cancelled->value), 'pendingEnrollments'])
+            ->orderByRaw("case status when 'published' then 0 when 'draft' then 1 else 2 end")
+            ->latest('id')
+            ->paginate(30);
+
+        return CourseManageResource::collection($courses)->response();
+    }
+
     public function store(CourseRequest $request, Organization $organization): JsonResponse
     {
         $this->authorize('create', [Course::class, $organization]);

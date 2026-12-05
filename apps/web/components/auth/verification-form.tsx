@@ -1,7 +1,6 @@
 'use client'
 
 import * as React from 'react'
-import { useRouter } from 'next/navigation'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Field } from '@/components/ui/field'
@@ -16,7 +15,6 @@ type Props = { identifier: string; destination?: string; devCode?: string; sendO
 
 /** Dernière étape de l'inscription : le code reçu active le compte et ouvre la session. */
 export function VerificationForm({ identifier, destination, devCode: initialDevCode, sendOnOpen = false }: Props) {
-  const router = useRouter()
   const { pending, error, run } = useAction()
   const [code, setCode] = React.useState('')
   const [devCode, setDevCode] = React.useState(initialDevCode)
@@ -36,8 +34,8 @@ export function VerificationForm({ identifier, destination, devCode: initialDevC
     event.preventDefault()
     run(async () => {
       await api.session('verify', { identifier, code })
-      router.replace('/espace?bienvenue=1')
-      router.refresh()
+      // Chargement complet : la nouvelle session est prise en compte partout, sans rester sur cette page.
+      window.location.replace('/espace?bienvenue=1')
     })
   }
 

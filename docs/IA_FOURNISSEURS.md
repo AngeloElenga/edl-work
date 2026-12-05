@@ -15,3 +15,14 @@ Règles :
 - Offre gratuite Gemini : Google peut utiliser les contenus envoyés pour améliorer ses produits. Tests avec des données fictives uniquement (CV inventés, offres fictives) ; jamais de vraies données de candidats avant un compte payant.
 - Les modèles « qui réfléchissent » consomment des jetons avant de répondre : `*_EXTRA_TOKENS` évite les réponses vides.
 - Le budget mensuel (`AI_MONTHLY_BUDGET_CENTS`) et la limite quotidienne par utilisateur s'appliquent à tous les fournisseurs.
+
+## Diagnostic
+
+`php artisan ai:test` interroge chaque fournisseur configuré (principal et secours) et indique la cause probable d'un échec, sans afficher les clés.
+
+**`cURL error 60: SSL certificate problem`** (fréquent sous WampServer) : PHP n'a pas les certificats racine.
+1. Télécharger `cacert.pem` depuis https://curl.se/docs/caextract.html, par exemple dans `C:\wamp64\cacert.pem`.
+2. Dans **les deux** php.ini de la version PHP utilisée (celui d'Apache, via l'icône Wamp → PHP → php.ini, et celui de la ligne de commande `C:\wamp64\bin\php\phpX.Y.Z\php.ini`) :
+   `curl.cainfo = "C:\wamp64\cacert.pem"` et `openssl.cafile = "C:\wamp64\cacert.pem"`.
+3. Redémarrer WampServer, puis `php artisan ai:test`.
+Ne jamais désactiver la vérification SSL.

@@ -81,6 +81,16 @@ Compte Organisme :
 - [ ] Créer une organisation de type « organisme de formation » ; l'en-tête affiche « ORGANISME DE FORMATION »
 - [ ] Inviter le compte Formateur comme simple membre
 
+### Comptes et rubriques
+- [ ] Inscription : cocher « Je recrute » décoche « Je cherche un emploi » (et inversement)
+- [ ] Code de vérification saisi : arrivée directe sur `/espace` avec le message de bienvenue (plus de page bloquée)
+- [ ] Création d'une organisation par un candidat : avertissement jaune « la recherche d'emploi sera désactivée » ; après création, le menu n'a plus la section EMPLOI
+- [ ] Paramètres → profils : « Je cherche un emploi » grisé pour un compte qui recrute
+- [ ] Compte qui recrute, URL `/espace/emploi/candidatures` saisie à la main : renvoi vers `/espace`
+- [ ] Fiche d'une offre de sa propre organisation (même simple membre) : pas de bouton Postuler, message « publiée par votre organisation »
+- [ ] Fiche d'une offre d'une autre organisation avec un compte recruteur : message « votre compte recrute pour une organisation »
+- [ ] Compte de l'équipe : arrive sur `/admin`, jamais de rubrique emploi
+
 ## 5. Emplois et recrutement
 
 Compte Recruteur :
@@ -105,6 +115,13 @@ Compte Recruteur :
 - [ ] Compte rendu et évaluation de l'entretien
 
 ## 6. Formations — côté organisme
+
+Compte Formateur (après avoir été désigné formateur d'une formation) :
+- [ ] Le menu affiche la section ENSEIGNEMENT : « Formations que j'anime » et « Pointer les présences »
+- [ ] `/espace/enseignement` : compteurs, prochaines séances, liste des formations avec l'organisme ; un clic ouvre la gestion de la formation
+- [ ] Formateur sans formation : message avec son identifiant EDL à communiquer à l'organisme, bouton « Créer mon organisme de formation »
+- [ ] Tableau de bord `/espace` : bloc « Enseignement »
+- [ ] « Pointer les présences » : le scanner s'ouvre et valide le QR d'un apprenant pendant la séance
 
 Ouvrir d'abord l'interrupteur **« Formations »** (§9). Compte Organisme :
 - [ ] Onglet « Formations » de l'organisation : indicateurs, liste vide, bouton « Nouvelle formation »

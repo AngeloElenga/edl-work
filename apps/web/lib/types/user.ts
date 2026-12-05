@@ -22,6 +22,8 @@ export type CurrentUser = {
   profiles: ProfileKey[]
   staff_roles: StaffRole[]
   permissions: string[]
+  /** Ce que le compte peut faire (menus) : chercher un emploi, recruter, enseigner. Laravel vérifie chaque action. */
+  capabilities: { seek_jobs: boolean; recruit: boolean; teach: boolean }
   created_at: string | null
 }
 

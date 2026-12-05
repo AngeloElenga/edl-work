@@ -146,4 +146,28 @@ class SessionTest extends TrainingTestCase
         $this->getJson("/api/v1/me/enrollments/{$enrollment->public_id}")->assertOk()
             ->assertJsonPath('data.sessions.0.meeting_url', 'https://meet.jit.si/formation-electricite');
     }
+
+    public function test_a_trainer_sees_the_courses_he_teaches_in_his_space(): void
+    {
+        $course = $this->draftCourse(['title' => 'Initiation à la comptabilité OHADA']);
+        $this->draftCourse(['title' => 'Bureautique pour débutants']);
+
+        $trainer = User::factory()->create();
+        $this->addMember($this->school, $trainer, OrganizationRole::Member);
+        Sanctum::actingAs($this->manager);
+        $this->putJson("/api/v1/manage/courses/{$course->public_id}/instructors", ['user_ids' => [$trainer->public_id]])->assertOk();
+
+        // Le gestionnaire voit toutes les formations de son organisme.
+        $this->getJson('/api/v1/me/teaching')->assertOk()->assertJsonCount(2, 'data');
+
+        // Le formateur, seulement celles qui lui sont confiées ; son compte le sait.
+        Sanctum::actingAs($trainer);
+        $this->getJson('/api/v1/me/teaching')->assertOk()->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.title', 'Initiation à la comptabilité OHADA');
+        $this->getJson('/api/v1/me')->assertOk()->assertJsonPath('data.capabilities.teach', true);
+
+        // Une personne sans lien avec l'organisme ne voit rien.
+        Sanctum::actingAs(User::factory()->create());
+        $this->getJson('/api/v1/me/teaching')->assertOk()->assertJsonCount(0, 'data');
+    }
 }

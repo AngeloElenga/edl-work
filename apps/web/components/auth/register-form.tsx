@@ -10,7 +10,7 @@ import { Field, fieldProps } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
 import { useAction } from '@/hooks/use-action'
-import { PROFILE_CHOICES } from '@/lib/account'
+import { PROFILE_CHOICES, toggleProfileChoice } from '@/lib/account'
 import { api } from '@/lib/api/client'
 import type { ProfileKey, VerificationInfo } from '@/lib/types/user'
 import { cn } from '@/lib/utils'
@@ -27,7 +27,7 @@ export function RegisterForm() {
   const [terms, setTerms] = React.useState(false)
 
   const update = (name: keyof typeof form) => (event: React.ChangeEvent<HTMLInputElement>) => setForm((current) => ({ ...current, [name]: event.target.value }))
-  const toggleProfile = (key: ProfileKey) => setProfiles((current) => current.includes(key) ? current.filter((item) => item !== key) : [...current, key])
+  const toggleProfile = (key: ProfileKey) => setProfiles((current) => toggleProfileChoice(current, key))
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault()
@@ -110,7 +110,7 @@ export function RegisterForm() {
           })}
         </div>
         {err('profiles') && <p role="alert" className="text-sm text-destructive">{err('profiles')}</p>}
-        <p className="text-xs text-muted-foreground">Avec « Je recrute », vous créez votre entreprise depuis votre espace juste après l’inscription. Vous pourrez changer vos profils à tout moment dans Paramètres.</p>
+        <p className="text-xs text-muted-foreground">« Je cherche un emploi » et « Je recrute » ne se cumulent pas : un compte qui recrute pour une organisation ne postule pas. Avec « Je recrute », vous créez votre organisation depuis votre espace juste après l’inscription. Vous pourrez changer vos profils à tout moment dans Paramètres.</p>
       </fieldset>
 
       <div>

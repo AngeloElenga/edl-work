@@ -17,13 +17,13 @@ import type { OrganizationDetail } from '@/lib/types/user'
 const card = 'rounded-xl border border-border bg-card p-5 sm:p-6'
 
 /** Création (sans `organization`) ou modification d'une organisation. */
-export function OrganizationForm({ organization, cities }: { organization?: OrganizationDetail; cities: City[] }) {
+export function OrganizationForm({ organization, cities, defaultType, seeksJobs = false }: { organization?: OrganizationDetail; cities: City[]; defaultType?: string; seeksJobs?: boolean }) {
   const router = useRouter()
   const { pending, error, run } = useAction()
   const [saved, setSaved] = React.useState(false)
   const [form, setForm] = React.useState({
     name: organization?.name ?? '',
-    type: organization?.type ?? 'company',
+    type: organization?.type ?? (ORGANIZATION_TYPES.some((item) => item.value === defaultType) ? defaultType! : 'company'),
     registration_type: organization?.registration_type ?? 'informal',
     sector: organization?.sector ?? '',
     description: organization?.description ?? '',
@@ -94,6 +94,11 @@ export function OrganizationForm({ organization, cities }: { organization?: Orga
     <form onSubmit={submit} className="space-y-5" noValidate>
       {error && <Alert tone="error">{Object.keys(error.errors).length ? 'Certains champs sont à corriger.' : error.message}</Alert>}
       {saved && <Alert tone="success">Organisation enregistrée.</Alert>}
+      {!organization && seeksJobs && (
+        <Alert tone="warning">
+          En devenant propriétaire d’une organisation, ce compte agit pour elle : la recherche d’emploi (candidatures, emplois enregistrés, suggestions) y sera désactivée et le profil « Candidat » retiré. Vos candidatures déjà envoyées restent consultables par les recruteurs concernés.
+        </Alert>
+      )}
 
       <section className={card}>
         <h2 className="text-lg font-bold">Identité</h2>

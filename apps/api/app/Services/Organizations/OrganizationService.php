@@ -47,9 +47,15 @@ class OrganizationService
 
             $organization->memberships()->create(['user_id' => $creator->id, 'role' => OrganizationRole::Owner]);
 
-            // Créer une organisation fait du compte un profil « recruteur ».
-            if (! $creator->hasRole(PlatformRole::Employer->value)) {
-                $creator->assignRole(PlatformRole::Employer->value);
+            // Créer une organisation : le compte agit pour elle (recruteur, ou formateur pour un organisme de formation)
+            // et ne cherche plus d'emploi.
+            if ($organization->type?->value === 'training_organization') {
+                $creator->assignRole(PlatformRole::Trainer->value);
+                if ($creator->hasRole(PlatformRole::Candidate->value)) {
+                    $creator->removeRole(PlatformRole::Candidate->value);
+                }
+            } elseif (! $creator->hasRole(PlatformRole::Employer->value)) {
+                $this->becomeRecruiter($creator);
             }
 
             $this->audit->log('organization.created', $organization, $creator);
@@ -138,7 +144,7 @@ class OrganizationService
             $invitation->forceFill(['accepted_at' => now()])->save();
 
             if ($invitation->role->atLeast(OrganizationRole::Recruiter) && ! $user->hasRole(PlatformRole::Employer->value)) {
-                $user->assignRole(PlatformRole::Employer->value);
+                $this->becomeRecruiter($user);
             }
 
             $this->audit->log('organization.member_joined', $organization, $user, newValues: ['role' => $invitation->role->value]);
@@ -165,7 +171,19 @@ class OrganizationService
         $this->ensureCanAssign($organization, $actor, $role);
 
         $organization->memberships()->where('user_id', $member->id)->update(['role' => $role->value]);
+        if ($role->atLeast(OrganizationRole::Recruiter) && ! $member->hasRole(PlatformRole::Employer->value)) {
+            $this->becomeRecruiter($member);
+        }
         $this->audit->log('organization.member_role_changed', $organization, $actor, ['user' => $member->edl_id, 'role' => $current->value], ['user' => $member->edl_id, 'role' => $role->value]);
+    }
+
+    /** Rôle de recrutement : profil recruteur, et plus de profil candidat sur ce compte. */
+    private function becomeRecruiter(User $user): void
+    {
+        $user->assignRole(PlatformRole::Employer->value);
+        if ($user->hasRole(PlatformRole::Candidate->value)) {
+            $user->removeRole(PlatformRole::Candidate->value);
+        }
     }
 
     public function remove(Organization $organization, User $actor, User $member): void

@@ -29,7 +29,7 @@ export default async function SettingsPage() {
         {user.staff_roles.length === 0 && (
           <div id="profils" className="scroll-mt-24 lg:col-span-2">
             <Section title="Mes profils" description="Ce que vous faites sur la plateforme. Votre espace s’adapte à ces choix ; vous pouvez en cumuler plusieurs.">
-              <ProfilesEditor current={user.profiles} />
+              <ProfilesEditor current={user.profiles} recruiting={user.capabilities.recruit} />
             </Section>
           </div>
         )}

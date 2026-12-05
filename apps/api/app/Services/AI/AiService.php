@@ -90,7 +90,7 @@ class AiService
         return array_values(array_filter(array_map(fn (string $name) => $this->makeDriver($name), $names)));
     }
 
-    private function makeDriver(string $provider): ?AiDriver
+    public function makeDriver(string $provider): ?AiDriver
     {
         if (! config("ai.{$provider}.key")) {
             return null;

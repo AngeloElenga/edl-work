@@ -18,7 +18,12 @@ class RegisterRequest extends FormRequest
             'email' => ['nullable', 'required_without:phone', 'string', 'email:rfc', 'max:191'],
             'phone' => ['nullable', 'required_without:email', 'string', 'max:25', new ValidPhoneNumber],
             'password' => ['nullable', 'string', Password::min(8)->letters()->numbers()],
-            'profiles' => ['required', 'array', 'min:1'],
+            'profiles' => ['required', 'array', 'min:1', function (string $attribute, mixed $value, \Closure $fail) {
+                // Un compte recrute ou cherche un emploi, pas les deux.
+                if (is_array($value) && in_array(PlatformRole::Candidate->value, $value, true) && in_array(PlatformRole::Employer->value, $value, true)) {
+                    $fail('Choisissez Candidat ou Recruteur, pas les deux.');
+                }
+            }],
             'profiles.*' => ['string', 'distinct', Rule::in(PlatformRole::values(PlatformRole::selfAssignable()))],
             'terms' => ['accepted'],
         ];

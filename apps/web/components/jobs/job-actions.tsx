@@ -30,9 +30,16 @@ export function JobActions({ job }: { job: Job }) {
     )
   }
 
-  // Les comptes de l'équipe d'administration ne postulent pas (règle appliquée aussi par Laravel).
-  if (user.staff_roles.length > 0) {
-    return <p className="rounded-lg bg-muted p-3 text-sm text-muted-foreground">Compte d’administration : la candidature se fait avec un compte personnel.</p>
+  // Comptes qui ne postulent pas ici (règles appliquées aussi par Laravel) : l'offre reste lisible.
+  const blocked = user.staff_roles.length > 0 ? 'staff_account' : job.apply_blocked ?? (user.capabilities.recruit ? 'recruiter_account' : null)
+  if (blocked) {
+    return (
+      <p className="rounded-lg bg-muted p-3 text-sm leading-6 text-muted-foreground">
+        {blocked === 'staff_account' && 'Compte d’administration : la candidature se fait avec un compte personnel.'}
+        {blocked === 'own_organization' && 'Cette offre est publiée par votre organisation : ses membres ne peuvent pas y postuler.'}
+        {blocked === 'recruiter_account' && 'Votre compte recrute pour une organisation : il ne postule pas aux offres. Pour chercher un emploi, transférez ou quittez d’abord ce rôle.'}
+      </p>
+    )
   }
 
   const toggleSave = () => run(async () => {

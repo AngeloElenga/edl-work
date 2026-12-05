@@ -4,7 +4,7 @@ import type { CurrentUser, FeatureMap, MyOrganization } from '@/lib/types/user'
  * Nom d'icône (et non le composant) : le menu est construit côté serveur puis
  * transmis à un composant client, qui ne peut recevoir que des données simples.
  */
-export type NavIcon = 'dashboard' | 'bell' | 'applications' | 'saved' | 'profile' | 'interviews' | 'experiences' | 'education' | 'skills' | 'documents' | 'settings' | 'security' | 'organization' | 'plus' | 'invitations' | 'users' | 'verification' | 'reports' | 'switches' | 'audit' | 'admin' | 'moderation' | 'map' | 'trainings' | 'certificate'
+export type NavIcon = 'dashboard' | 'bell' | 'applications' | 'saved' | 'profile' | 'interviews' | 'experiences' | 'education' | 'skills' | 'documents' | 'settings' | 'security' | 'organization' | 'plus' | 'invitations' | 'users' | 'verification' | 'reports' | 'switches' | 'audit' | 'admin' | 'moderation' | 'map' | 'trainings' | 'certificate' | 'teaching' | 'scanner'
 
 export type NavItem = { href: string; label: string; icon: NavIcon; exact?: boolean }
 export type NavSection = { title: string; items: NavItem[] }
@@ -31,8 +31,12 @@ export function buildEspaceNav(user: CurrentUser, features: FeatureMap, organiza
     ]
   }
 
-  const candidate = user.profiles.includes('candidate')
-  const recruiter = user.profiles.includes('employer') || organizations.length > 0
+  // Un compte qui recrute pour une organisation ne cherche pas d'emploi : ses rubriques Emploi disparaissent.
+  const seeker = user.profiles.includes('candidate') && user.capabilities.seek_jobs
+  const recruiter = user.capabilities.recruit || organizations.length > 0
+  const teacher = user.capabilities.teach && features.trainings
+  // Le parcours (expériences, diplômes, compétences, documents) sert aussi aux formateurs et prestataires.
+  const career = seeker || user.profiles.includes('trainer') || user.profiles.includes('provider')
 
   const sections: NavSection[] = [
     {
@@ -45,7 +49,7 @@ export function buildEspaceNav(user: CurrentUser, features: FeatureMap, organiza
     },
   ]
 
-  if (candidate && features.jobs) {
+  if (seeker && features.jobs) {
     sections.push({
       title: 'EMPLOI',
       items: [
@@ -67,18 +71,28 @@ export function buildEspaceNav(user: CurrentUser, features: FeatureMap, organiza
     })
   }
 
+  if (teacher) {
+    sections.push({
+      title: 'ENSEIGNEMENT',
+      items: [
+        { href: '/espace/enseignement', label: 'Formations que j’anime', icon: 'teaching', exact: true },
+        { href: '/espace/enseignement/presences', label: 'Pointer les présences', icon: 'scanner' },
+      ],
+    })
+  }
+
   if (recruiter) {
     sections.push({
       title: 'MES ORGANISATIONS',
       items: [
         ...organizations.map((organization) => ({ href: `/espace/organisations/${organization.id}`, label: organization.name, icon: 'organization' as const })),
         { href: '/espace/organisations/invitations', label: 'Invitations reçues', icon: 'invitations' },
-        { href: '/espace/organisations/nouvelle', label: organizations.length ? 'Ajouter une organisation' : 'Créer mon entreprise', icon: 'plus' },
+        { href: '/espace/organisations/nouvelle', label: organizations.length ? 'Ajouter une organisation' : 'Créer mon organisation', icon: 'plus' },
       ],
     })
   }
 
-  if (candidate) {
+  if (career) {
     sections.push({
       title: 'MON PARCOURS',
       items: [
