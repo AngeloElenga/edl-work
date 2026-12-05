@@ -10,6 +10,8 @@ export type ToastTone = 'success' | 'error' | 'info'
 export type ToastItem = { id: number; tone: ToastTone; message: string }
 
 let items: ToastItem[] = []
+// Côté serveur, toujours la même liste vide : React exige une valeur stable.
+const NONE: ToastItem[] = []
 let counter = 0
 const listeners = new Set<() => void>()
 const emit = () => listeners.forEach((listener) => listener())
@@ -40,5 +42,5 @@ export const toastStore = {
     return () => { listeners.delete(listener) }
   },
   snapshot: () => items,
-  server: (): ToastItem[] => [],
+  server: (): ToastItem[] => NONE,
 }
