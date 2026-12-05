@@ -4,7 +4,7 @@ namespace Tests\Feature\Me;
 
 use App\Models\Commune;
 use App\Models\User;
-use Database\Seeders\KinshasaCommunesSeeder;
+use Database\Seeders\GeographySeeder;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
@@ -17,7 +17,7 @@ class ProfileTest extends AuthTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->seed(KinshasaCommunesSeeder::class);
+        $this->seed(GeographySeeder::class);
 
         $this->user = User::factory()->create([
             'first_name' => 'Grâce',

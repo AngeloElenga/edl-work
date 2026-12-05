@@ -3,10 +3,13 @@ import Link from 'next/link'
 import { ArrowRight, BadgeCheck, BookOpen, BriefcaseBusiness, ChevronRight, CircleUserRound, MapPin, Search, Sparkles, UsersRound, Wrench } from 'lucide-react'
 import { JobCard } from '@/components/jobs/job-card'
 import { PREVIEW_COURSES } from '@/lib/discover'
+import { CourseCard } from '@/components/trainings/course-card'
+import type { CourseCard as CourseCardType } from '@/lib/types/trainings'
 import { serverApi, serverData } from '@/lib/server/api'
 import { getCurrentUser, getFeatures } from '@/lib/server/session'
 import type { Paginated } from '@/lib/types/api'
-import type { Commune, Job } from '@/lib/types/jobs'
+import { CitySelect } from '@/components/jobs/job-filters'
+import type { City, Job } from '@/lib/types/jobs'
 
 const pillars = [
   { icon: BriefcaseBusiness, title: 'Trouvez un emploi', text: 'Des opportunités qui correspondent à vos ambitions.', href: '/emplois' },
@@ -23,12 +26,13 @@ const steps = [
 
 export default async function HomePage() {
   const [features, user] = await Promise.all([getFeatures(), getCurrentUser()])
-  const [latest, communes] = features.jobs
+  const [latest, cities] = features.jobs
     ? await Promise.all([
         serverApi<Paginated<Job>>('/jobs?per_page=3', { auth: false, revalidate: 60 }),
-        serverData<Commune[]>('/geo/communes', { auth: false, revalidate: 86400 }),
+        serverData<City[]>('/geo/cities', { auth: false, revalidate: 3600 }),
       ])
     : [null, null]
+  const courses = features.trainings ? await serverApi<Paginated<CourseCardType>>('/courses?per_page=3', { auth: false, revalidate: 120 }) : null
 
   return (
     <>
@@ -46,11 +50,8 @@ export default async function HomePage() {
               </label>
               <label className="flex min-w-0 items-center gap-2 border-t border-border px-3 sm:w-44 sm:border-l sm:border-t-0">
                 <MapPin className="shrink-0 text-primary" size={19} />
-                <span className="sr-only">Commune</span>
-                <select name="commune_id" className="h-12 w-full bg-transparent text-sm text-muted-foreground outline-none">
-                  <option value="">Tout Kinshasa</option>
-                  {(communes ?? []).map((commune) => <option key={commune.id} value={commune.id}>{commune.name}</option>)}
-                </select>
+                <span className="sr-only">Ville</span>
+                <CitySelect name="city_id" cities={cities ?? []} className="h-12 w-full bg-transparent text-sm text-muted-foreground outline-none" />
               </label>
               <button className="flex h-12 items-center justify-center gap-2 rounded-lg bg-primary px-6 text-sm font-bold text-primary-foreground hover:opacity-90">Rechercher <ArrowRight size={16} /></button>
             </form>
@@ -139,6 +140,11 @@ export default async function HomePage() {
           </div>
           <Link href="/formations" className="inline-flex items-center gap-2 text-sm font-bold text-primary">Découvrir les formations <ArrowRight size={17} /></Link>
         </div>
+        {courses && courses.data.length > 0 ? (
+          <div className="mt-8 grid gap-5 md:grid-cols-3">
+            {courses.data.map((course) => <CourseCard key={course.id} course={course} />)}
+          </div>
+        ) : (
         <div className="mt-8 grid gap-4 md:grid-cols-3">
           {PREVIEW_COURSES.map((course, i) => (
             <Link href="/formations" key={course.title} className="group overflow-hidden rounded-xl border border-border bg-card">
@@ -152,6 +158,7 @@ export default async function HomePage() {
             </Link>
           ))}
         </div>
+        )}
       </section>
 
       <section className="container-site pb-16">

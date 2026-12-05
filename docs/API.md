@@ -111,8 +111,10 @@ Le champ `identifier` accepte un e-mail ou un téléphone (`0812345678`, `+243 8
 | Méthode | Route | Accès | Rôle |
 |---|---|---|---|
 | GET | `/api/v1/health` | public | État de l'API et de la base |
-| GET | `/api/v1/geo/communes?district=` | public | 24 communes de Kinshasa |
-| GET | `/api/v1/geo/communes/{slug}/quartiers` | public | Quartiers d'une commune |
+| GET | `/api/v1/geo/provinces` | public | 26 provinces de la RDC |
+| GET | `/api/v1/geo/cities?province=` | public | Villes et cités (voir docs/GEOGRAPHIE.md) |
+| GET | `/api/v1/geo/communes?city_id=&city=&district=` | public | Communes d'une ville |
+| GET | `/api/v1/geo/communes/{id}/quartiers` | public | Quartiers d'une commune |
 | GET | `/api/v1/me` | connecté | Utilisateur courant, profils, permissions |
 | POST | `/api/v1/auth/register` | public | Inscription : `first_name`, `last_name`, `phone` et/ou `email`, `password` (facultatif), `profiles[]`, `terms` |
 | POST | `/api/v1/auth/verify` | public | Vérifie le code d'inscription : `identifier`, `code`, `device_name` → jeton |
@@ -297,6 +299,23 @@ Types : `terms`, `privacy` (obligatoires, enregistrés à l'inscription avec leu
 Chaque action d'administration est inscrite au journal d'audit avec son motif.
 
 
+
+## Correspondance et intelligence artificielle
+
+- **Correspondance expliquée** (interrupteur `ai_matching`, sans fournisseur d'IA) : score sur 100 calculé à partir des compétences (40), de l'expérience (20), du niveau d'études (15), de la distance (15) et de la disponibilité (10). Un critère inconnu n'est ni compté ni pénalisant. Chaque critère a son explication. Aucun tri éliminatoire.
+  - `GET /jobs/{slug}` ajoute `match` pour l'utilisateur connecté (hors équipe).
+  - `GET /me/job-suggestions` : 10 offres ouvertes les plus proches du profil (hors offres déjà postulées).
+  - `GET /manage/jobs/{id}/applications` et `/manage/applications/{id}` ajoutent `match`.
+  - `GET /manage/jobs/{id}/suggested-candidates` : 20 candidats ayant accepté `profile_discovery`, profil non privé.
+- **Assistants IA** (fournisseur choisi dans `.env` : `AI_PROVIDER=anthropic|openai`, sinon 503 `ai_unavailable`) :
+  - `GET /ai/status` : `available`.
+  - `POST /organizations/{id}/ai/job-draft` (`ai_job_writing`, recruteur+) : `title`, `notes`, `contract_type`, `workplace_type` → proposition de description, missions, profil, compétences.
+  - `POST /me/resumes/{id}/read` (`ai_cv_parsing`) : consentement `ai_processing` obligatoire (422 `consent_required`) ; PDF (paquet `smalot/pdfparser`) ou .docx → proposition à valider.
+  - `POST /manage/applications/{id}/ai-summary` (`ai_application_summary`) : consentement du candidat obligatoire ; ni nom ni coordonnées envoyés.
+  - Limites : 10 demandes/minute, `AI_DAILY_LIMIT_PER_USER` par jour (429 `ai_limit_reached`), plafond mensuel `AI_MONTHLY_BUDGET_CENTS`. Chaque appel est journalisé dans `ai_requests` (coût, durée, statut), jamais son contenu.
+- **Modération** : à chaque publication ou modification d'une offre publiée, examen par règles (argent demandé, paiement mobile, contact WhatsApp, critères discriminatoires, salaire irréaliste) puis par l'IA si `ai_moderation` est ouvert. Résultat `review_risk` (`low`, `medium`, `high`) : un signal pour l'équipe, jamais une sanction automatique.
+  - `GET /admin/jobs/review?risk=` et `POST /admin/jobs/{id}/review/clear` (`reason`) — permission `jobs.moderate`.
+
 ## Comptes de l'équipe et comptes personnels
 
 - Un compte de l'équipe d'administration (admin, modérateur, agents) ne postule pas, ne crée pas d'organisation, n'en rejoint pas et n'a pas de profils : erreur 403 `staff_account`. Il travaille dans l'administration.
@@ -315,3 +334,7 @@ Définis dans `app/Enums/PlatformRole.php` et `app/Enums/Permission.php`, créé
 | `candidate`, `learner`, `provider`, `trainer` | aucune : leurs actions sont contrôlées par des policies d'appartenance |
 
 Les rôles dans une organisation (propriétaire, recruteur…) sont portés par l'appartenance à l'organisation, pas par Spatie.
+
+## Localisation et fournisseurs d'IA
+
+Référentiel géographique, règles de localisation et routes d'administration : `docs/GEOGRAPHIE.md`. Fournisseurs d'IA (Gemini, Grok, secours) : `docs/IA_FOURNISSEURS.md`. Formations (Module D) : `docs/FORMATIONS.md`.

@@ -12,10 +12,10 @@ final class ProfileLoader
         $user->profileOrCreate();
 
         return $user->load([
-            'profile.commune',
+            'profile.city', 'profile.commune',
             'profile.quartier',
             'skills',
-            'experiences.commune',
+            'experiences.city', 'experiences.commune',
             'educations',
         ]);
     }

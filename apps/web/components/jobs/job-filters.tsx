@@ -4,20 +4,22 @@ import * as React from 'react'
 import { useRouter } from 'next/navigation'
 import { LocateFixed, MapPin, Search, X } from 'lucide-react'
 import { CONTRACT_TYPES, EDUCATION_LEVELS, WORKPLACE_TYPES, jobQuery, type JobFilters as Filters } from '@/lib/jobs'
-import type { Commune, JobCategory } from '@/lib/types/jobs'
+import { cityOptionLabel, citiesByProvince } from '@/lib/geo'
+import type { City, Commune, JobCategory } from '@/lib/types/jobs'
 
-type Props = { filters: Filters; categories: JobCategory[]; communes: Commune[] }
+type Props = { filters: Filters; categories: JobCategory[]; cities: City[]; communes: Commune[] }
 
 const select = 'h-10 rounded-lg border border-border bg-card px-3 text-sm text-foreground outline-none focus-visible:border-primary'
 
 /** Recherche d'emploi : l'adresse de la page garde les filtres (partageable, bouton Retour). */
-export function JobSearchForm({ filters, communes }: Pick<Props, 'filters' | 'communes'>) {
+export function JobSearchForm({ filters, cities }: Pick<Props, 'filters' | 'cities'>) {
   const router = useRouter()
 
   const submit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     const data = new FormData(event.currentTarget)
-    router.push(`/emplois?${jobQuery(filters, { q: String(data.get('q') ?? ''), commune_id: String(data.get('commune_id') ?? ''), lat: undefined, lng: undefined, radius_km: undefined, sort: undefined, page: undefined })}`)
+    const city = String(data.get('city_id') ?? '')
+    router.push(`/emplois?${jobQuery(filters, { q: String(data.get('q') ?? ''), city_id: city, province_id: undefined, ...(city !== (filters.city_id ?? '') ? { commune_id: undefined } : {}), lat: undefined, lng: undefined, radius_km: undefined, sort: undefined, page: undefined })}`)
   }
 
   return (
@@ -29,11 +31,8 @@ export function JobSearchForm({ filters, communes }: Pick<Props, 'filters' | 'co
       </label>
       <label className="flex items-center gap-2 border-t border-border px-2 sm:w-48 sm:border-l sm:border-t-0">
         <MapPin size={17} className="shrink-0 text-primary" />
-        <span className="sr-only">Commune</span>
-        <select name="commune_id" defaultValue={filters.commune_id ?? ''} className="h-12 w-full bg-transparent text-sm outline-none">
-          <option value="">Tout Kinshasa</option>
-          {communes.map((commune) => <option key={commune.id} value={commune.id}>{commune.name}</option>)}
-        </select>
+        <span className="sr-only">Ville</span>
+        <CitySelect name="city_id" cities={cities} defaultValue={filters.city_id ?? ''} className="h-12 w-full bg-transparent text-sm outline-none" />
       </label>
       <button className="rounded-lg bg-primary px-6 py-3 text-sm font-bold text-primary-foreground">Rechercher</button>
     </form>
@@ -41,7 +40,7 @@ export function JobSearchForm({ filters, communes }: Pick<Props, 'filters' | 'co
 }
 
 /** Filtres complémentaires et recherche « autour de moi » (GPS). */
-export function JobFilters({ filters, categories }: Omit<Props, 'communes'>) {
+export function JobFilters({ filters, categories, communes }: Omit<Props, 'cities'>) {
   const router = useRouter()
   const [locating, setLocating] = React.useState(false)
   const [geoError, setGeoError] = React.useState<string | null>(null)
@@ -51,20 +50,20 @@ export function JobFilters({ filters, categories }: Omit<Props, 'communes'>) {
 
   const aroundMe = () => {
     // Le navigateur n'autorise la localisation que sur une connexion sécurisée (https ou localhost).
-    if (!window.isSecureContext) return setGeoError('La localisation n’est possible que sur une connexion sécurisée (https). Choisissez plutôt une commune.')
+    if (!window.isSecureContext) return setGeoError('La localisation n’est possible que sur une connexion sécurisée (https). Choisissez plutôt une ville.')
     if (!navigator.geolocation) return setGeoError('Votre appareil ne permet pas la localisation.')
     setLocating(true)
     setGeoError(null)
     navigator.geolocation.getCurrentPosition(
       ({ coords }) => {
         setLocating(false)
-        apply({ lat: coords.latitude.toFixed(5), lng: coords.longitude.toFixed(5), radius_km: filters.radius_km ?? '10', sort: 'distance', commune_id: undefined })
+        apply({ lat: coords.latitude.toFixed(5), lng: coords.longitude.toFixed(5), radius_km: filters.radius_km ?? '10', sort: 'distance', city_id: undefined, province_id: undefined, commune_id: undefined })
       },
       (error) => {
         setLocating(false)
         setGeoError(error.code === error.PERMISSION_DENIED
-          ? 'Vous avez refusé la localisation. Autorisez-la dans les réglages du navigateur pour ce site, ou choisissez une commune.'
-          : 'Position introuvable pour le moment (GPS désactivé ou signal faible). Réessayez ou choisissez une commune.')
+          ? 'Vous avez refusé la localisation. Autorisez-la dans les réglages du navigateur pour ce site, ou choisissez une ville.'
+          : 'Position introuvable pour le moment (GPS désactivé ou signal faible). Réessayez ou choisissez une ville.')
       },
       { enableHighAccuracy: true, timeout: 15_000, maximumAge: 300_000 },
     )
@@ -73,6 +72,12 @@ export function JobFilters({ filters, categories }: Omit<Props, 'communes'>) {
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-2">
+        {communes.length > 0 && (
+          <select aria-label="Commune" className={select} value={filters.commune_id ?? ''} onChange={(e) => apply({ commune_id: e.target.value })}>
+            <option value="">Toutes les communes</option>
+            {communes.map((commune) => <option key={commune.id} value={commune.id}>{commune.name}</option>)}
+          </select>
+        )}
         <select aria-label="Catégorie" className={select} value={filters.category_id ?? ''} onChange={(e) => apply({ category_id: e.target.value })}>
           <option value="">Toutes les catégories</option>
           {categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
@@ -106,5 +111,19 @@ export function JobFilters({ filters, categories }: Omit<Props, 'communes'>) {
       </div>
       {geoError && <p className="text-sm text-destructive">{geoError}</p>}
     </div>
+  )
+}
+
+/** Choix d'une ville de la RDC, groupée par province (« Toute la RDC » par défaut). */
+export function CitySelect({ cities, ...props }: { cities: City[] } & React.ComponentProps<'select'>) {
+  return (
+    <select {...props}>
+      <option value="">Toute la RDC</option>
+      {citiesByProvince(cities).map((group) => (
+        <optgroup key={group.province} label={group.province}>
+          {group.cities.map((city) => <option key={city.id} value={city.id}>{cityOptionLabel(city)}</option>)}
+        </optgroup>
+      ))}
+    </select>
   )
 }

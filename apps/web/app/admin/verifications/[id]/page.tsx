@@ -9,6 +9,7 @@ import { LEGAL_FORMS, SECTORS } from '@/lib/organizations'
 import { serverData } from '@/lib/server/api'
 import { getCurrentUser } from '@/lib/server/session'
 import type { OrganizationDetail, OrganizationDocument } from '@/lib/types/user'
+import { placeLabel } from '@/lib/geo'
 
 export const metadata: Metadata = { title: 'Dossier de vérification' }
 
@@ -41,7 +42,7 @@ export default async function VerificationDossierPage({ params }: { params: Prom
             <dt className="text-muted-foreground">ID NAT</dt><dd className="font-mono">{organization.id_nat ?? '—'}</dd>
             <dt className="text-muted-foreground">NIF</dt><dd className="font-mono">{organization.nif ?? '—'}</dd>
             <dt className="text-muted-foreground">Secteur</dt><dd>{organization.sector ? SECTORS[organization.sector] : '—'}</dd>
-            <dt className="text-muted-foreground">Adresse</dt><dd>{[organization.location.address, organization.location.quartier, organization.location.commune].filter(Boolean).join(', ') || '—'}</dd>
+            <dt className="text-muted-foreground">Adresse</dt><dd>{placeLabel(organization.location, { address: true }) || '—'}</dd>
             <dt className="text-muted-foreground">Contact</dt><dd className="break-all">{[organization.phone, organization.email].filter(Boolean).join(' · ') || '—'}</dd>
             <dt className="text-muted-foreground">Créée sur la plateforme</dt><dd>{formatDate(organization.created_at)}</dd>
           </dl>

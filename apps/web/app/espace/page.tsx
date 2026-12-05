@@ -6,6 +6,8 @@ import { JobCard } from '@/components/jobs/job-card'
 import { Alert } from '@/components/ui/alert'
 import { formatRelative, initials } from '@/lib/format'
 import { serverApi, serverData } from '@/lib/server/api'
+import { ProgressBar } from '@/components/trainings/progress-bar'
+import type { Enrollment } from '@/lib/types/trainings'
 import { redirect } from 'next/navigation'
 import { OrganizationLogo } from '@/components/jobs/organization-logo'
 import { isStaffAccount } from '@/lib/account'
@@ -13,7 +15,8 @@ import { getCurrentUser, getFeatures } from '@/lib/server/session'
 import type { MyOrganization } from '@/lib/types/user'
 import type { Paginated } from '@/lib/types/api'
 import type { MyApplication } from '@/lib/types/applications'
-import type { Job } from '@/lib/types/jobs'
+import type { Job, Match } from '@/lib/types/jobs'
+import { MatchBadge } from '@/components/jobs/match-card'
 
 export const metadata: Metadata = { title: 'Mon espace' }
 
@@ -32,7 +35,9 @@ export default async function EspacePage({ searchParams }: { searchParams: Promi
     candidate ? serverApi<Paginated<Job>>('/jobs?per_page=2', { auth: false, revalidate: 60 }) : null,
     serverData<MyOrganization[]>('/me/organizations'),
   ])
+  const suggestions = candidate && features.ai_matching ? await serverData<{ job: Job; match: Match }[]>('/me/job-suggestions') : null
   const recruiter = user.profiles.includes('employer') || (organizations?.length ?? 0) > 0
+  const trainings = features.trainings ? await serverApi<Paginated<Enrollment>>('/me/enrollments?state=active') : null
 
   const all = applications?.data ?? []
   const stats = [
@@ -78,6 +83,24 @@ export default async function EspacePage({ searchParams }: { searchParams: Promi
           ) : (
             <p className="mt-4 text-sm text-muted-foreground">Créez votre entreprise pour publier des offres, ou acceptez l’invitation d’une organisation. <Link href="/espace/organisations/nouvelle" className="font-semibold text-primary">Créer mon entreprise</Link></p>
           )}
+        </section>
+      )}
+
+      {trainings && trainings.data.length > 0 && (
+        <section className="mt-7 rounded-xl border border-border bg-card p-5 sm:p-6">
+          <div className="flex items-start justify-between gap-3">
+            <div><h2 className="text-lg font-bold">Mes formations en cours</h2><p className="mt-1 text-sm text-muted-foreground">Reprenez là où vous vous êtes arrêté.</p></div>
+            <Link href="/espace/formations" className="shrink-0 text-sm font-semibold text-primary">Tout voir</Link>
+          </div>
+          <div className="mt-5 grid gap-3 md:grid-cols-2">
+            {trainings.data.slice(0, 4).map((enrollment) => (
+              <Link key={enrollment.id} href={`/espace/formations/${enrollment.id}`} className="rounded-lg border border-border p-4 hover:bg-muted/60">
+                <span className="block truncate text-sm font-bold">{enrollment.course.title}</span>
+                <span className="mt-1 block truncate text-xs text-muted-foreground">{enrollment.course.organization.name} · {enrollment.status === 'pending_payment' ? 'En attente de paiement' : `${enrollment.progress_percent} %`}</span>
+                {enrollment.status !== 'pending_payment' && <ProgressBar value={enrollment.progress_percent} className="mt-3" />}
+              </Link>
+            ))}
+          </div>
         </section>
       )}
 
@@ -127,11 +150,28 @@ export default async function EspacePage({ searchParams }: { searchParams: Promi
         </section>
 
         <section className="rounded-xl border border-border bg-card p-5 sm:p-6">
-          <h2 className="text-lg font-bold">Offres récentes</h2>
-          <p className="mt-1 text-sm text-muted-foreground">Les dernières opportunités publiées.</p>
-          <div className="mt-5 flex flex-col gap-4">
-            {latest?.data.length ? latest.data.map((job) => <JobCard key={job.id} job={job} />) : <p className="text-sm text-muted-foreground">Aucune offre pour le moment.</p>}
-          </div>
+          {suggestions ? (
+            <>
+              <h2 className="text-lg font-bold">Offres pour vous</h2>
+              <p className="mt-1 text-sm text-muted-foreground">Selon vos compétences, votre expérience et votre position.</p>
+              <div className="mt-5 flex flex-col gap-4">
+                {suggestions.length ? suggestions.slice(0, 3).map(({ job, match }) => (
+                  <div key={job.id} className="relative">
+                    <JobCard job={job} />
+                    <MatchBadge match={match} className="absolute bottom-6 right-16" />
+                  </div>
+                )) : <p className="text-sm text-muted-foreground">Complétez votre profil pour recevoir des suggestions.</p>}
+              </div>
+            </>
+          ) : (
+            <>
+              <h2 className="text-lg font-bold">Offres récentes</h2>
+              <p className="mt-1 text-sm text-muted-foreground">Les dernières opportunités publiées.</p>
+              <div className="mt-5 flex flex-col gap-4">
+                {latest?.data.length ? latest.data.map((job) => <JobCard key={job.id} job={job} />) : <p className="text-sm text-muted-foreground">Aucune offre pour le moment.</p>}
+              </div>
+            </>
+          )}
         </section>
       </div>
       </>}

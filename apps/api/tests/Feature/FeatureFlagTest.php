@@ -61,13 +61,13 @@ class FeatureFlagTest extends TestCase
     public function test_the_public_list_reflects_the_viewer(): void
     {
         $pilot = User::factory()->create();
-        $this->features()->setMode('skills', FeatureMode::Pilot);
-        $this->features()->addTarget('skills', $pilot);
+        $this->features()->setMode('services', FeatureMode::Pilot);
+        $this->features()->addTarget('services', $pilot);
 
-        $this->getJson('/api/v1/features')->assertOk()->assertJsonPath('data.skills', false)->assertJsonPath('data.jobs', true);
+        $this->getJson('/api/v1/features')->assertOk()->assertJsonPath('data.services', false)->assertJsonPath('data.jobs', true);
 
         Sanctum::actingAs($pilot);
-        $this->getJson('/api/v1/features')->assertOk()->assertJsonPath('data.skills', true);
+        $this->getJson('/api/v1/features')->assertOk()->assertJsonPath('data.services', true);
     }
 
     public function test_a_disabled_feature_blocks_its_routes(): void
@@ -106,11 +106,11 @@ class FeatureFlagTest extends TestCase
 
     public function test_the_command_lists_and_changes_switches(): void
     {
-        $this->artisan('features', ['key' => 'skills', 'mode' => 'on'])->assertSuccessful();
-        $this->assertTrue($this->features()->enabled('skills'));
+        $this->artisan('features', ['key' => 'services', 'mode' => 'on'])->assertSuccessful();
+        $this->assertTrue($this->features()->enabled('services'));
 
         $this->artisan('features', ['key' => 'inconnu', 'mode' => 'on'])->assertFailed();
-        $this->artisan('features', ['key' => 'skills', 'mode' => 'peut-etre'])->assertFailed();
+        $this->artisan('features', ['key' => 'services', 'mode' => 'peut-etre'])->assertFailed();
         $this->artisan('features')->assertSuccessful();
     }
 }

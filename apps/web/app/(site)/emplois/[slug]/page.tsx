@@ -4,9 +4,11 @@ import { notFound } from 'next/navigation'
 import { ArrowLeft, BadgeCheck, BriefcaseBusiness, CalendarDays, GraduationCap, MapPin, Users, Wallet } from 'lucide-react'
 import { JobModeration } from '@/components/admin/job-moderation'
 import { JobActions } from '@/components/jobs/job-actions'
+import { MatchCard } from '@/components/jobs/match-card'
 import { formatDate, formatRelative, formatSalary } from '@/lib/format'
 import { serverData } from '@/lib/server/api'
 import type { Job } from '@/lib/types/jobs'
+import { placeLabel } from '@/lib/geo'
 
 type Props = { params: Promise<{ slug: string }> }
 
@@ -32,7 +34,7 @@ export default async function JobPage({ params }: Props) {
   if (!job) notFound()
 
   const salary = formatSalary(job.salary)
-  const place = [job.location.address, job.location.quartier, job.location.commune].filter(Boolean).join(', ') || 'Kinshasa'
+  const place = placeLabel(job.location, { address: true }) || (job.workplace_type === 'remote' ? 'Télétravail' : 'Lieu non précisé')
 
   return (
     <div className="container-site py-12">
@@ -71,7 +73,8 @@ export default async function JobPage({ params }: Props) {
           <Block title="Conditions particulières" text={job.special_conditions} />
         </article>
 
-        <aside className="h-fit rounded-xl border border-border bg-card p-7 lg:sticky lg:top-6">
+        <div className="flex flex-col gap-5 lg:sticky lg:top-6">
+        <aside className="h-fit rounded-xl border border-border bg-card p-7">
           <h2 className="font-bold">En bref</h2>
           <div className="mt-5 flex flex-col gap-4 text-sm text-muted-foreground">
             <span className="flex gap-2"><MapPin size={17} className="shrink-0" />{place}</span>
@@ -85,6 +88,8 @@ export default async function JobPage({ params }: Props) {
           <JobModeration jobId={job.id} />
           <p className="mt-5 text-xs leading-5 text-muted-foreground">Un recruteur ne doit jamais vous demander d’argent pour postuler ou passer un entretien. Si c’est le cas, signalez l’offre.</p>
         </aside>
+        {job.match && <MatchCard match={job.match} title="Votre correspondance" note="Complétez votre profil (compétences, expériences, position) pour un calcul plus juste. Le recruteur décide toujours." />}
+        </div>
       </div>
     </div>
   )

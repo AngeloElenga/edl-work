@@ -4,11 +4,13 @@ import * as React from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Avatar } from '@/components/espace/avatar'
+import { MatchBadge } from '@/components/jobs/match-card'
 import { Alert } from '@/components/ui/alert'
 import { api, type ApiError } from '@/lib/api/client'
 import { formatRelative } from '@/lib/format'
 import { PIPELINE } from '@/lib/jobs'
 import type { ReviewedApplication } from '@/lib/types/recruitment'
+import { placeLabel } from '@/lib/geo'
 
 /**
  * Tableau des candidatures par étape (Kanban). Une carte change d'étape avec son menu :
@@ -51,10 +53,13 @@ export function CandidateBoard({ organizationId, applications }: { organizationI
                     <Avatar name={application.candidate.full_name} url={application.candidate.avatar_url} className="size-9 rounded-full border-0 text-xs" />
                     <span className="min-w-0">
                       <span className="block truncate text-sm font-bold hover:text-primary">{application.candidate.full_name}</span>
-                      <span className="block truncate text-xs text-muted-foreground">{application.candidate.headline ?? application.candidate.commune ?? 'Candidat'}</span>
+                      <span className="block truncate text-xs text-muted-foreground">{application.candidate.headline ?? (placeLabel(application.candidate) || 'Candidat')}</span>
                     </span>
                   </Link>
-                  <p className="mt-2 text-xs text-muted-foreground">Reçue {formatRelative(application.applied_at)}{application.has_resume && ' · CV joint'}</p>
+                  <div className="mt-2 flex items-center justify-between gap-2">
+                    <p className="text-xs text-muted-foreground">Reçue {formatRelative(application.applied_at)}{application.has_resume && ' · CV joint'}</p>
+                    {application.match && <MatchBadge match={application.match} />}
+                  </div>
                   {application.status !== 'withdrawn' && (
                     <select value={application.status} onChange={(e) => move(application, e.target.value)} aria-label={`Étape de ${application.candidate.full_name}`} className="mt-2 h-8 w-full rounded-md border border-border bg-background px-2 text-xs">
                       {PIPELINE.map((step) => <option key={step.value} value={step.value}>{step.label}</option>)}

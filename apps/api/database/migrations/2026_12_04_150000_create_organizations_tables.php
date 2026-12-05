@@ -37,6 +37,8 @@ return new class extends Migration
             $table->string('phone', 20)->nullable();
             $table->string('website')->nullable();
 
+            $table->foreignId('city_id')->nullable()->constrained()->nullOnDelete();
+            $table->string('locality', 150)->nullable();
             $table->foreignId('commune_id')->nullable()->constrained()->nullOnDelete();
             $table->foreignId('quartier_id')->nullable()->constrained()->nullOnDelete();
             $table->string('quartier_name', 150)->nullable();

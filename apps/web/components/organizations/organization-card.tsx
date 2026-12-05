@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { BadgeCheck, MapPin } from 'lucide-react'
 import { OrganizationLogo } from '@/components/jobs/organization-logo'
 import type { Organization } from '@/lib/types/user'
+import { placeLabel } from '@/lib/geo'
 
 export function OrganizationCard({ organization }: { organization: Organization }) {
   return (
@@ -13,8 +14,8 @@ export function OrganizationCard({ organization }: { organization: Organization 
           {organization.verified && <BadgeCheck className="size-4 shrink-0 text-primary" aria-label="Organisation vérifiée" />}
         </h3>
         <p className="text-sm text-muted-foreground">{[organization.type_label, organization.sector_label].filter(Boolean).join(' · ')}</p>
-        {organization.location.commune && (
-          <p className="mt-1 flex items-center gap-1 text-sm text-muted-foreground"><MapPin className="size-3.5" aria-hidden />{organization.location.commune}</p>
+        {placeLabel(organization.location) && (
+          <p className="mt-1 flex items-center gap-1 text-sm text-muted-foreground"><MapPin className="size-3.5" aria-hidden />{placeLabel(organization.location)}</p>
         )}
       </div>
     </article>

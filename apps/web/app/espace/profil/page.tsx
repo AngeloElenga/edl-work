@@ -8,6 +8,7 @@ import { PageHeader } from '@/components/espace/page-header'
 import { Section, primaryButton } from '@/components/espace/ui'
 import { serverData } from '@/lib/server/api'
 import type { Profile } from '@/lib/types/profile'
+import { placeLabel } from '@/lib/geo'
 
 export const metadata: Metadata = { title: 'Mon profil' }
 
@@ -15,7 +16,7 @@ export default async function ProfilePage() {
   const profile = await serverData<Profile>('/me/profile')
   if (!profile) notFound()
 
-  const place = [profile.location.quartier, profile.location.commune].filter(Boolean).join(', ')
+  const place = placeLabel(profile.location)
 
   return (
     <>

@@ -20,7 +20,7 @@ use Illuminate\Validation\Rule;
 /** Entretiens côté équipe de recrutement. */
 class InterviewManageController extends Controller
 {
-    private const RELATIONS = ['slots', 'commune', 'organization', 'application.jobOffer', 'application.candidate'];
+    private const RELATIONS = ['slots', 'commune.city', 'organization', 'application.jobOffer', 'application.candidate'];
 
     public function __construct(private readonly InterviewService $service) {}
 

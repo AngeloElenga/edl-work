@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Api\V1\Admin;
 
 use App\Enums\ApplicationStatus;
+use App\Enums\CourseStatus;
+use App\Enums\EnrollmentStatus;
 use App\Enums\InterviewStatus;
 use App\Enums\JobStatus;
 use App\Enums\ReportStatus;
@@ -11,6 +13,9 @@ use App\Enums\VerificationStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Responses\ApiResponse;
 use App\Models\Application;
+use App\Models\Certificate;
+use App\Models\Course;
+use App\Models\Enrollment;
 use App\Models\Interview;
 use App\Models\JobOffer;
 use App\Models\Organization;
@@ -59,6 +64,15 @@ class DashboardController extends Controller
                 'upcoming' => Interview::where('status', InterviewStatus::Confirmed->value)->where('scheduled_at', '>=', now())->count(),
                 'completed' => Interview::where('status', InterviewStatus::Completed->value)->count(),
                 'no_show' => Interview::where('status', InterviewStatus::NoShow->value)->count(),
+            ],
+            // Formations (cahier §9 : indicateurs de formation).
+            'trainings' => [
+                'published' => Course::listed()->count(),
+                'suspended' => Course::where('status', CourseStatus::Suspended->value)->count(),
+                'enrollments' => Enrollment::where('status', '!=', EnrollmentStatus::Cancelled->value)->count(),
+                'enrollments_this_week' => Enrollment::where('enrolled_at', '>=', $weekAgo)->count(),
+                'completed' => Enrollment::where('status', EnrollmentStatus::Completed->value)->count(),
+                'certificates' => Certificate::whereNull('revoked_at')->count(),
             ],
             'moderation' => [
                 'open_reports' => Report::where('status', ReportStatus::Open->value)->count(),

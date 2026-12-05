@@ -11,7 +11,7 @@ use App\Services\Jobs\ApplicationService;
 use App\Services\Organizations\OrganizationService;
 use App\Notifications\ApplicationStatusChangedNotification;
 use Database\Seeders\JobCategorySeeder;
-use Database\Seeders\KinshasaCommunesSeeder;
+use Database\Seeders\GeographySeeder;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
@@ -35,7 +35,7 @@ class NotificationTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->seed([RolesAndPermissionsSeeder::class, KinshasaCommunesSeeder::class, JobCategorySeeder::class]);
+        $this->seed([RolesAndPermissionsSeeder::class, GeographySeeder::class, JobCategorySeeder::class]);
 
         $this->owner = User::factory()->create();
         $this->recruiter = User::factory()->create();

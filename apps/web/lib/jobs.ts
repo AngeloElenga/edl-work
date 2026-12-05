@@ -28,7 +28,7 @@ export const EDUCATION_LEVELS = [
 ]
 
 /** Filtres acceptés par GET /jobs, transmis tels quels depuis l'URL de la page. */
-export const JOB_FILTER_KEYS = ['q', 'category_id', 'contract_type', 'workplace_type', 'education_level', 'commune_id', 'organization', 'lat', 'lng', 'radius_km', 'sort', 'page'] as const
+export const JOB_FILTER_KEYS = ['q', 'category_id', 'contract_type', 'workplace_type', 'education_level', 'province_id', 'city_id', 'commune_id', 'organization', 'lat', 'lng', 'radius_km', 'sort', 'page', 'vue'] as const
 
 export type JobFilters = Partial<Record<(typeof JOB_FILTER_KEYS)[number], string>>
 

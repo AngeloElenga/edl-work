@@ -5,15 +5,15 @@ import { PageHeader } from '@/components/espace/page-header'
 import { ProfileForm } from '@/components/espace/profile-form'
 import { BackLink } from '@/components/espace/ui'
 import { serverData } from '@/lib/server/api'
-import type { Commune } from '@/lib/types/jobs'
+import type { City } from '@/lib/types/jobs'
 import type { Profile } from '@/lib/types/profile'
 
 export const metadata: Metadata = { title: 'Modifier mon profil' }
 
 export default async function EditProfilePage() {
-  const [profile, communes] = await Promise.all([
+  const [profile, cities] = await Promise.all([
     serverData<Profile>('/me/profile'),
-    serverData<Commune[]>('/geo/communes', { auth: false, revalidate: 86400 }),
+    serverData<City[]>('/geo/cities', { auth: false, revalidate: 3600 }),
   ])
   if (!profile) notFound()
 
@@ -25,7 +25,7 @@ export default async function EditProfilePage() {
         <h2 className="mb-4 text-lg font-bold">Photo de profil</h2>
         <AvatarEditor name={profile.full_name} url={profile.avatar_url} />
       </section>
-      <ProfileForm profile={profile} communes={communes ?? []} />
+      <ProfileForm profile={profile} cities={cities ?? []} />
     </div>
   )
 }

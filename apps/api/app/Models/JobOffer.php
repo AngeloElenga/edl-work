@@ -11,6 +11,7 @@ use App\Enums\WorkplaceType;
 use App\Enums\WorkSchedule;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use App\Models\Concerns\HasLocation;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -20,13 +21,13 @@ use Illuminate\Support\Str;
 
 class JobOffer extends Model
 {
-    use HasUuids, SoftDeletes;
+    use HasUuids, SoftDeletes, HasLocation;
 
     protected $fillable = [
         'category_id', 'title', 'description', 'missions', 'requirements', 'special_conditions',
         'contract_type', 'work_schedule', 'workplace_type', 'education_level', 'experience_min_years',
         'salary_min', 'salary_max', 'salary_currency', 'salary_period', 'salary_visible',
-        'positions_count', 'questions', 'commune_id', 'quartier_id', 'address', 'latitude', 'longitude',
+        'positions_count', 'questions', 'city_id', 'locality', 'commune_id', 'quartier_id', 'quartier_name', 'address', 'latitude', 'longitude',
         'application_deadline',
     ];
 
@@ -48,8 +49,11 @@ class JobOffer extends Model
         'salary_visible' => true,
         'positions_count' => 1,
         'questions' => null,
+        'city_id' => null,
+        'locality' => null,
         'commune_id' => null,
         'quartier_id' => null,
+        'quartier_name' => null,
         'address' => null,
         'latitude' => null,
         'longitude' => null,
@@ -58,6 +62,9 @@ class JobOffer extends Model
         'published_at' => null,
         'closed_at' => null,
         'moderation_reason' => null,
+        'review_risk' => null,
+        'review_reasons' => null,
+        'reviewed_at' => null,
         'views_count' => 0,
     ];
 
@@ -79,6 +86,8 @@ class JobOffer extends Model
             'contract_type' => ContractType::class,
             'work_schedule' => WorkSchedule::class,
             'workplace_type' => WorkplaceType::class,
+            'review_reasons' => 'array',
+            'reviewed_at' => 'datetime',
             'education_level' => EducationLevel::class,
             'salary_currency' => Currency::class,
             'salary_period' => SalaryPeriod::class,
@@ -121,11 +130,6 @@ class JobOffer extends Model
     public function category(): BelongsTo
     {
         return $this->belongsTo(JobCategory::class, 'category_id');
-    }
-
-    public function commune(): BelongsTo
-    {
-        return $this->belongsTo(Commune::class);
     }
 
     public function quartier(): BelongsTo

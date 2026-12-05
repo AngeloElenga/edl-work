@@ -13,7 +13,8 @@ import { useAction } from '@/hooks/use-action'
 import { api } from '@/lib/api/client'
 import { EDUCATION_LEVELS } from '@/lib/jobs'
 import { EMPLOYMENT_TYPES } from '@/lib/profile'
-import type { Commune } from '@/lib/types/jobs'
+import { LocationFields } from '@/components/geo/location-fields'
+import type { City } from '@/lib/types/jobs'
 import type { Education, Experience } from '@/lib/types/profile'
 import { EducationItem, ExperienceItem } from './career-items'
 import { ConfirmDialog } from './confirm-dialog'
@@ -27,7 +28,7 @@ const toMonth = (date: string | null) => (date ? date.slice(0, 7) : '')
 const toDate = (month: string) => (month ? `${month}-01` : null)
 
 const EMPTY = {
-  experiences: { position: '', company_name: '', commune_id: '', location: '', employment_type: '', description: '', start: '', end: '', is_current: false },
+  experiences: { position: '', company_name: '', city_id: '', commune_id: '', location: '', employment_type: '', description: '', start: '', end: '', is_current: false },
   educations: { diploma: '', institution: '', level: '', field_of_study: '', description: '', start: '', end: '', is_current: false },
 }
 
@@ -37,7 +38,7 @@ function initial(kind: Kind, item: Item | null): FormState {
   if (!item) return { ...EMPTY[kind] }
   if (kind === 'experiences') {
     const e = item as Experience
-    return { position: e.position, company_name: e.company_name, commune_id: e.commune_id ? String(e.commune_id) : '', location: e.location ?? '', employment_type: e.employment_type ?? '', description: e.description ?? '', start: toMonth(e.start_date), end: toMonth(e.end_date), is_current: e.is_current }
+    return { position: e.position, company_name: e.company_name, city_id: e.city_id ? String(e.city_id) : '', commune_id: e.commune_id ? String(e.commune_id) : '', location: e.location ?? '', employment_type: e.employment_type ?? '', description: e.description ?? '', start: toMonth(e.start_date), end: toMonth(e.end_date), is_current: e.is_current }
   }
   const e = item as Education
   return { diploma: e.diploma, institution: e.institution, level: e.level ?? '', field_of_study: e.field_of_study ?? '', description: e.description ?? '', start: toMonth(e.start_date), end: toMonth(e.end_date), is_current: e.is_current }
@@ -48,7 +49,9 @@ function payload(kind: Kind, form: FormState) {
   if (kind === 'experiences') {
     return {
       position: form.position, company_name: form.company_name,
-      commune_id: form.commune_id ? Number(form.commune_id) : null, location: form.location || null,
+      city_id: form.city_id ? Number(form.city_id) : null,
+      commune_id: form.commune_id ? Number(form.commune_id) : null,
+      location: form.city_id ? null : (form.location as string).trim() || null,
       employment_type: form.employment_type || null, description: form.description || null, ...dates,
     }
   }
@@ -60,7 +63,7 @@ const LABELS = {
   educations: { add: 'Ajouter une formation', edit: 'Modifier la formation', empty: 'Aucune formation pour l’instant.', remove: 'Supprimer cette formation ?' },
 }
 
-export function CareerManager({ kind, items, communes = [] }: { kind: Kind; items: Item[]; communes?: Commune[] }) {
+export function CareerManager({ kind, items, cities = [] }: { kind: Kind; items: Item[]; cities?: City[] }) {
   const router = useRouter()
   const [editing, setEditing] = React.useState<Item | null | undefined>(undefined) // undefined = fermé, null = ajout
   const [deleting, setDeleting] = React.useState<Item | null>(null)
@@ -129,14 +132,14 @@ export function CareerManager({ kind, items, communes = [] }: { kind: Kind; item
                     {EMPLOYMENT_TYPES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
                   </Select>
                 </Field>
-                <Field label="Commune (Kinshasa)" htmlFor="commune_id" error={err('commune_id')}>
-                  <Select {...fieldProps('commune_id', err('commune_id'))} value={form.commune_id as string} onChange={set('commune_id')}>
-                    <option value="">Autre lieu</option>
-                    {communes.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-                  </Select>
-                </Field>
+                <LocationFields
+                  value={{ city_id: form.city_id as string, locality: form.location as string, commune_id: form.commune_id as string, quartier_id: '', quartier_name: '' }}
+                  onChange={(value) => setForm((current) => ({ ...current, city_id: value.city_id, commune_id: value.commune_id, location: value.locality }))}
+                  cities={cities}
+                  error={(name) => err(name === 'locality' ? 'location' : name)}
+                  quartiers={false}
+                />
               </div>
-              {!form.commune_id && <Field label="Ville ou lieu" htmlFor="location" error={err('location')}><Input {...fieldProps('location', err('location'))} value={form.location as string} onChange={set('location')} placeholder="Ex. Lubumbashi" maxLength={150} /></Field>}
             </>
           ) : (
             <>

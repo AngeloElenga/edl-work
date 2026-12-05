@@ -56,7 +56,7 @@ export type Organization = {
   email?: string | null
   phone?: string | null
   website?: string | null
-  location: { commune: string | null; quartier: string | null; address: string | null }
+  location: { city: string | null; commune: string | null; quartier: string | null; address: string | null }
   verified: boolean
   verification_badge: string | null
 }
@@ -74,6 +74,8 @@ export type OrganizationDetail = MyOrganization & {
   rccm: string | null
   id_nat: string | null
   nif: string | null
+  city_id: number | null
+  locality: string | null
   commune_id: number | null
   quartier_id: number | null
   status: string

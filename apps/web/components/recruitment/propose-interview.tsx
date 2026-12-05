@@ -13,10 +13,11 @@ import { Spinner } from '@/components/ui/spinner'
 import { useAction } from '@/hooks/use-action'
 import { api } from '@/lib/api/client'
 import { INTERVIEW_TYPES, kinshasaDateTime } from '@/lib/jobs'
-import type { Commune } from '@/lib/types/jobs'
+import { emptyLocation, LocationFields } from '@/components/geo/location-fields'
+import type { City } from '@/lib/types/jobs'
 
 /** Proposer 1 à 5 créneaux : le candidat en choisit un, ou en demande d'autres. */
-export function ProposeInterview({ applicationId, organizationId, communes }: { applicationId: string; organizationId: string; communes: Commune[] }) {
+export function ProposeInterview({ applicationId, organizationId, cities }: { applicationId: string; organizationId: string; cities: City[] }) {
   const router = useRouter()
   const { pending, error, run } = useAction()
   const [open, setOpen] = React.useState(false)
@@ -24,7 +25,7 @@ export function ProposeInterview({ applicationId, organizationId, communes }: { 
   const [slots, setSlots] = React.useState<string[]>([''])
   const [duration, setDuration] = React.useState('45')
   const [location, setLocation] = React.useState('')
-  const [communeId, setCommuneId] = React.useState('')
+  const [place, setPlace] = React.useState(emptyLocation)
   const [videoLink, setVideoLink] = React.useState('')
   const [instructions, setInstructions] = React.useState('')
 
@@ -36,7 +37,7 @@ export function ProposeInterview({ applicationId, organizationId, communes }: { 
         slots: slots.filter(Boolean).map(kinshasaDateTime),
         duration_minutes: Number(duration),
         location: type === 'in_person' ? location || null : null,
-        commune_id: type === 'in_person' && communeId ? Number(communeId) : null,
+        commune_id: type === 'in_person' && place.commune_id ? Number(place.commune_id) : null,
         video_link: type === 'video' ? videoLink || null : null,
         instructions: instructions || null,
       })
@@ -71,7 +72,7 @@ export function ProposeInterview({ applicationId, organizationId, communes }: { 
           </fieldset>
           {type === 'in_person' && (
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field label="Commune" htmlFor="commune"><Select id="commune" value={communeId} onChange={(e) => setCommuneId(e.target.value)}><option value="">Choisir</option>{communes.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</Select></Field>
+              <LocationFields value={place} onChange={setPlace} cities={cities} quartiers={false} locality={false} idPrefix="interview-" />
               <Field label="Adresse" htmlFor="location" error={error?.field('location')}><Input id="location" value={location} onChange={(e) => setLocation(e.target.value)} maxLength={255} /></Field>
             </div>
           )}

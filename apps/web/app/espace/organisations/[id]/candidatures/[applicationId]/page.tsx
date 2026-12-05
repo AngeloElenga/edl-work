@@ -6,23 +6,26 @@ import { ApplicationStatusBadge } from '@/components/espace/application-status-b
 import { Avatar } from '@/components/espace/avatar'
 import { EducationItem, ExperienceItem } from '@/components/espace/career-items'
 import { BackLink, Section } from '@/components/espace/ui'
+import { MatchCard } from '@/components/jobs/match-card'
+import { ApplicationSummary } from '@/components/recruitment/application-summary'
 import { ProposeInterview } from '@/components/recruitment/propose-interview'
 import { StatusForm } from '@/components/recruitment/status-form'
 import { formatDate, formatDateTime } from '@/lib/format'
 import { serverData } from '@/lib/server/api'
 import { getManagedOrganization } from '@/lib/server/organization'
 import { getManagedJob } from '@/lib/server/recruitment'
-import type { Commune } from '@/lib/types/jobs'
+import type { City } from '@/lib/types/jobs'
 import type { ReviewedApplication } from '@/lib/types/recruitment'
+import { placeLabel } from '@/lib/geo'
 
 export const metadata: Metadata = { title: 'Candidature' }
 
 export default async function ReviewApplicationPage({ params }: { params: Promise<{ id: string; applicationId: string }> }) {
   const { id, applicationId } = await params
-  const [organization, application, communes] = await Promise.all([
+  const [organization, application, cities] = await Promise.all([
     getManagedOrganization(id),
     serverData<ReviewedApplication>(`/manage/applications/${encodeURIComponent(applicationId)}`),
-    serverData<Commune[]>('/geo/communes', { auth: false, revalidate: 86400 }),
+    serverData<City[]>('/geo/cities', { auth: false, revalidate: 3600 }),
   ])
   if (!organization || !application) notFound()
   const job = await getManagedJob(application.job.id)
@@ -47,7 +50,7 @@ export default async function ReviewApplicationPage({ params }: { params: Promis
             <div className="mt-5 flex flex-wrap gap-x-6 gap-y-2 border-t border-border pt-4 text-sm text-muted-foreground">
               {candidate.phone && <a href={`tel:${candidate.phone}`} className="flex items-center gap-2 hover:text-primary"><Phone size={15} />{candidate.phone}</a>}
               {candidate.email && <a href={`mailto:${candidate.email}`} className="flex items-center gap-2 hover:text-primary"><Mail size={15} />{candidate.email}</a>}
-              {candidate.commune && <span className="flex items-center gap-2"><MapPin size={15} />{candidate.commune}</span>}
+              {placeLabel(candidate) && <span className="flex items-center gap-2"><MapPin size={15} />{placeLabel(candidate)}</span>}
             </div>
             <div className="mt-4 flex flex-wrap gap-2">
               {application.has_resume && <a href={`/bff/manage/applications/${application.id}/resume`} className="inline-flex items-center gap-2 rounded-lg border border-border px-4 py-3 text-sm font-semibold hover:bg-muted"><Download size={16} />Télécharger le CV</a>}
@@ -73,8 +76,10 @@ export default async function ReviewApplicationPage({ params }: { params: Promis
         </div>
 
         <div className="flex flex-col gap-5 xl:sticky xl:top-6">
+          {application.match && <MatchCard match={application.match} />}
+          <ApplicationSummary applicationId={application.id} />
           <Section title="Décision"><div className="mt-4"><StatusForm application={application} /></div></Section>
-          {canInterview && <Section title="Entretien"><div className="mt-4"><ProposeInterview applicationId={application.id} organizationId={organization.id} communes={communes ?? []} /></div></Section>}
+          {canInterview && <Section title="Entretien"><div className="mt-4"><ProposeInterview applicationId={application.id} organizationId={organization.id} cities={cities ?? []} /></div></Section>}
           <Section title="Historique">
             <ul className="mt-4 space-y-3 text-sm">
               <li className="text-muted-foreground">Reçue le {formatDate(application.applied_at)}</li>

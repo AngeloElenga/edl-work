@@ -11,6 +11,7 @@ import { getFeatures } from '@/lib/server/session'
 import type { Paginated } from '@/lib/types/api'
 import type { Job } from '@/lib/types/jobs'
 import type { Organization } from '@/lib/types/user'
+import { placeLabel } from '@/lib/geo'
 
 type Props = { params: Promise<{ slug: string }> }
 
@@ -31,7 +32,7 @@ export default async function OrganizationPage({ params }: Props) {
     : null
 
   const contacts = [
-    { icon: MapPin, value: [organization.location.address, organization.location.quartier, organization.location.commune].filter(Boolean).join(', ') },
+    { icon: MapPin, value: placeLabel(organization.location, { address: true }) },
     { icon: Phone, value: organization.phone, href: organization.phone ? `tel:${organization.phone}` : undefined },
     { icon: Mail, value: organization.email, href: organization.email ? `mailto:${organization.email}` : undefined },
     { icon: Globe, value: organization.website, href: organization.website ?? undefined },

@@ -173,6 +173,21 @@ class User extends Authenticatable
         return $this->hasMany(Resume::class)->orderByDesc('is_default')->latest('id');
     }
 
+    public function enrollments(): HasMany
+    {
+        return $this->hasMany(Enrollment::class);
+    }
+
+    public function certificates(): HasMany
+    {
+        return $this->hasMany(Certificate::class);
+    }
+
+    public function savedCourses(): \Illuminate\Database\Eloquent\Relations\BelongsToMany
+    {
+        return $this->belongsToMany(Course::class, 'saved_courses')->withPivot('created_at');
+    }
+
     public function applications(): HasMany
     {
         return $this->hasMany(Application::class);

@@ -13,6 +13,9 @@ use Illuminate\Http\Resources\Json\JsonResource;
  */
 class ApplicationReviewResource extends JsonResource
 {
+    /** Calcul de correspondance activé par le contrôleur (interrupteur ai_matching). */
+    public static ?\Closure $matcher = null;
+
     public function toArray(Request $request): array
     {
         $candidate = $this->candidate;
@@ -32,6 +35,7 @@ class ApplicationReviewResource extends JsonResource
                 'avatar_url' => $profile?->avatarUrl(),
                 'email' => $candidate->email_verified_at ? $candidate->email : null,
                 'phone' => $candidate->phone_verified_at ? $candidate->phone : null,
+                'city' => $profile?->city?->name ?? $profile?->locality,
                 'commune' => $profile?->commune?->name,
                 'availability' => $profile?->availability?->label(),
                 'trust_level' => $candidate->trust_level->label(),
@@ -39,6 +43,7 @@ class ApplicationReviewResource extends JsonResource
                 'experiences' => ExperienceResource::collection($candidate->experiences),
                 'educations' => EducationResource::collection($candidate->educations),
             ],
+            'match' => $this->when(self::$matcher !== null, fn () => (self::$matcher)($candidate, $this->jobOffer)),
             'has_resume' => $this->resume_id !== null,
             'cover_letter' => $this->cover_letter,
             'answers' => $this->answers ?? [],

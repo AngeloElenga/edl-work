@@ -9,3 +9,6 @@ Artisan::command('inspire', function () {
 
 // Rappels d'entretien aux candidats (24 h et 2 h avant).
 \Illuminate\Support\Facades\Schedule::command('interviews:remind')->everyFifteenMinutes()->withoutOverlapping();
+
+// Rappels de séance de formation (24 h avant).
+\Illuminate\Support\Facades\Schedule::command('trainings:remind')->everyFifteenMinutes()->withoutOverlapping();

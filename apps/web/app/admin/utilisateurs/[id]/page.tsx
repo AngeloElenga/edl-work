@@ -10,6 +10,7 @@ import { formatDate, formatDateTime } from '@/lib/format'
 import { serverData } from '@/lib/server/api'
 import { getCurrentUser } from '@/lib/server/session'
 import type { AdminUserDetail } from '@/lib/types/admin'
+import { placeLabel } from '@/lib/geo'
 
 export const metadata: Metadata = { title: 'Utilisateur' }
 
@@ -37,7 +38,7 @@ export default async function AdminUserPage({ params }: { params: Promise<{ id: 
           <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
             <dt className="text-muted-foreground">Téléphone</dt><dd>{user.phone ?? '—'} {user.phone && (user.phone_verified ? '(vérifié)' : '(non vérifié)')}</dd>
             <dt className="text-muted-foreground">E-mail</dt><dd className="break-all">{user.email ?? '—'} {user.email && (user.email_verified ? '(vérifié)' : '(non vérifié)')}</dd>
-            <dt className="text-muted-foreground">Commune</dt><dd>{user.commune ?? '—'}</dd>
+            <dt className="text-muted-foreground">Localisation</dt><dd>{placeLabel({ commune: user.commune, city: user.city }) || '—'}</dd>
             <dt className="text-muted-foreground">Rôles</dt><dd>{user.roles.map((role) => ROLE_LABELS[role] ?? role).join(', ') || '—'}</dd>
             <dt className="text-muted-foreground">Confiance</dt><dd>Niveau {user.trust_level}</dd>
             <dt className="text-muted-foreground">2 étapes</dt><dd>{user.mfa_enabled ? 'Activée' : 'Non'}</dd>

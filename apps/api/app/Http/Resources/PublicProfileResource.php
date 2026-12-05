@@ -43,6 +43,7 @@ class PublicProfileResource extends JsonResource
                 'phone' => $user->phone_verified_at ? $user->phone : null,
             ]),
             'location' => $this->when($can('location'), fn () => [
+                'city' => $profile->city?->name ?? $profile->locality,
                 'commune' => $profile->commune?->name,
                 'quartier' => $profile->quartierLabel(),
             ]),

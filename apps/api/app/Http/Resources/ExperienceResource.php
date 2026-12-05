@@ -14,6 +14,8 @@ class ExperienceResource extends JsonResource
             'id' => $this->id,
             'position' => $this->position,
             'company_name' => $this->company_name,
+            'city_id' => $this->city_id,
+            'city' => $this->relationLoaded('city') ? $this->city?->name : null,
             'commune' => $this->commune?->name,
             'commune_id' => $this->commune_id,
             'location' => $this->location,

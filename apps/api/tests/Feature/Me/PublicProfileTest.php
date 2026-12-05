@@ -4,7 +4,7 @@ namespace Tests\Feature\Me;
 
 use App\Models\Commune;
 use App\Models\User;
-use Database\Seeders\KinshasaCommunesSeeder;
+use Database\Seeders\GeographySeeder;
 use Laravel\Sanctum\Sanctum;
 use Tests\Feature\Auth\AuthTestCase;
 
@@ -15,7 +15,7 @@ class PublicProfileTest extends AuthTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->seed(KinshasaCommunesSeeder::class);
+        $this->seed(GeographySeeder::class);
 
         $this->owner = User::factory()->create([
             'first_name' => 'Grâce',

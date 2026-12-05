@@ -1,0 +1,2834 @@
+diff --git a/.env.example b/.env.example
+index 5b5f469..a2e3279 100755
+--- a/.env.example
++++ b/.env.example
+@@ -82,8 +82,15 @@ EDL_TERMS_VERSION=2026-12
+ EDL_PRIVACY_VERSION=2026-12
+ EDL_MFA_ISSUER=EDL
+ 
+-# Intelligence artificielle (none | anthropic | openai). Sans clé, les assistants sont indisponibles.
++# Intelligence artificielle (none | anthropic | openai | gemini | grok). Sans clé, les assistants sont indisponibles.
++# Les clés ne vont JAMAIS dans Git : uniquement dans .env.
++# Offres gratuites (Gemini) : données potentiellement réutilisées par le fournisseur, tester avec des données fictives.
+ AI_PROVIDER=none
++AI_FALLBACK_PROVIDER=
++GEMINI_API_KEY=
++GEMINI_MODEL=gemini-flash-latest
++XAI_API_KEY=
++XAI_MODEL=grok-4.7
+ ANTHROPIC_API_KEY=
+ ANTHROPIC_MODEL=claude-haiku-4-5
+ OPENAI_API_KEY=
+diff --git a/app/Http/Controllers/Api/V1/Admin/GeoAdminController.php b/app/Http/Controllers/Api/V1/Admin/GeoAdminController.php
+new file mode 100644
+index 0000000..2b8a048
+--- /dev/null
++++ b/app/Http/Controllers/Api/V1/Admin/GeoAdminController.php
+@@ -0,0 +1,174 @@
++<?php
++
++namespace App\Http\Controllers\Api\V1\Admin;
++
++use App\Exceptions\ApiException;
++use App\Http\Controllers\Controller;
++use App\Http\Resources\CityResource;
++use App\Http\Resources\CommuneResource;
++use App\Http\Resources\QuartierResource;
++use App\Http\Responses\ApiResponse;
++use App\Models\City;
++use App\Models\Commune;
++use App\Models\Quartier;
++use App\Services\Audit\AuditLogger;
++use Illuminate\Http\JsonResponse;
++use Illuminate\Http\Request;
++use Illuminate\Support\Facades\DB;
++use Illuminate\Support\Str;
++use Illuminate\Validation\Rule;
++
++/**
++ * Tenue du référentiel géographique (permission geo.manage) :
++ * ajout d'une ville ou d'une cité, de ses communes et quartiers, corrections.
++ * Pas de suppression : une entrée déjà utilisée par des fiches doit rester ;
++ * une erreur se corrige en renommant.
++ */
++class GeoAdminController extends Controller
++{
++    public function __construct(private readonly AuditLogger $audit) {}
++
++    public function storeCity(Request $request): JsonResponse
++    {
++        $data = $request->validate([
++            'province_id' => ['required', 'integer', 'exists:provinces,id'],
++            'name' => ['required', 'string', 'max:100'],
++            'kind' => ['required', Rule::in(City::KINDS)],
++            ...$this->coordinates(),
++        ]);
++
++        $slug = $this->uniqueSlug($data['name'], fn (string $slug) => City::where('slug', $slug)->exists());
++        $city = City::create([...$data, 'slug' => $slug, 'is_capital' => false]);
++        $this->audit->log('geo.city.created', $city, newValues: $city->only(['name', 'province_id', 'kind']));
++
++        return ApiResponse::success(new CityResource($city->load('province')), 'Ville ajoutée.', 201);
++    }
++
++    public function updateCity(Request $request, City $city): JsonResponse
++    {
++        $data = $request->validate([
++            'name' => ['sometimes', 'string', 'max:100'],
++            'kind' => ['sometimes', Rule::in(City::KINDS)],
++            ...$this->coordinates('sometimes'),
++        ]);
++
++        $old = $city->only(array_keys($data));
++        $city->update($data);
++        $this->audit->log('geo.city.updated', $city, oldValues: $old, newValues: $city->only(array_keys($data)));
++
++        return ApiResponse::success(new CityResource($city->load('province')), 'Ville mise à jour.');
++    }
++
++    public function storeCommune(Request $request, City $city): JsonResponse
++    {
++        $data = $request->validate([
++            'name' => ['required', 'string', 'max:100'],
++            'district' => ['nullable', 'string', 'max:50'],
++            ...$this->coordinates(),
++        ]);
++
++        $slug = Str::slug($data['name']);
++        if ($slug === '' || $city->communes()->where('slug', $slug)->exists()) {
++            throw new ApiException('Cette commune existe déjà dans cette ville.', 'duplicate', 422, ['name' => ['Cette commune existe déjà dans cette ville.']]);
++        }
++
++        $commune = $city->communes()->create([...$data, 'slug' => $slug]);
++        $this->audit->log('geo.commune.created', $commune, newValues: ['name' => $commune->name, 'city' => $city->name]);
++
++        return ApiResponse::success(new CommuneResource($commune), 'Commune ajoutée.', 201);
++    }
++
++    public function updateCommune(Request $request, Commune $commune): JsonResponse
++    {
++        $data = $request->validate([
++            'name' => ['sometimes', 'string', 'max:100'],
++            'district' => ['sometimes', 'nullable', 'string', 'max:50'],
++            ...$this->coordinates('sometimes'),
++        ]);
++
++        $old = $commune->only(array_keys($data));
++        $commune->update($data);
++        $this->audit->log('geo.commune.updated', $commune, oldValues: $old, newValues: $commune->only(array_keys($data)));
++
++        return ApiResponse::success(new CommuneResource($commune), 'Commune mise à jour.');
++    }
++
++    /** Ajout groupé : un nom par ligne ; les quartiers déjà présents sont ignorés. */
++    public function storeQuartiers(Request $request, Commune $commune): JsonResponse
++    {
++        $data = $request->validate([
++            'names' => ['required', 'array', 'min:1', 'max:200'],
++            'names.*' => ['required', 'string', 'max:150'],
++        ]);
++
++        $existing = $commune->quartiers()->pluck('slug')->all();
++        $added = [];
++
++        DB::transaction(function () use ($data, $commune, &$existing, &$added) {
++            foreach ($data['names'] as $name) {
++                $name = trim(preg_replace('/\s+/', ' ', $name));
++                $slug = Str::slug($name);
++                if ($slug === '' || in_array($slug, $existing, true)) {
++                    continue;
++                }
++                $added[] = $commune->quartiers()->create(['name' => $name, 'slug' => $slug]);
++                $existing[] = $slug;
++            }
++        });
++
++        if ($added !== []) {
++            $this->audit->log('geo.quartiers.created', $commune, newValues: ['quartiers' => array_map(fn (Quartier $q) => $q->name, $added)]);
++        }
++
++        return ApiResponse::success(
++            QuartierResource::collection($added),
++            count($added) === 0 ? 'Aucun nouveau quartier : ils existent déjà.' : count($added).' quartier(s) ajouté(s).',
++            201,
++        );
++    }
++
++    public function updateQuartier(Request $request, Quartier $quartier): JsonResponse
++    {
++        $data = $request->validate([
++            'name' => ['sometimes', 'string', 'max:150'],
++            ...$this->coordinates('sometimes'),
++        ]);
++
++        if (isset($data['name'])) {
++            $slug = Str::slug($data['name']);
++            $taken = Quartier::where('commune_id', $quartier->commune_id)->where('slug', $slug)->whereKeyNot($quartier->id)->exists();
++            if ($slug === '' || $taken) {
++                throw new ApiException('Ce quartier existe déjà dans cette commune.', 'duplicate', 422, ['name' => ['Ce quartier existe déjà dans cette commune.']]);
++            }
++            $data['slug'] = $slug;
++        }
++
++        $old = $quartier->only(array_keys($data));
++        $quartier->update($data);
++        $this->audit->log('geo.quartier.updated', $quartier, oldValues: $old, newValues: $quartier->only(array_keys($data)));
++
++        return ApiResponse::success(new QuartierResource($quartier), 'Quartier mis à jour.');
++    }
++
++    private function coordinates(string $presence = 'nullable'): array
++    {
++        $base = $presence === 'sometimes' ? ['sometimes', 'nullable'] : ['nullable'];
++
++        return [
++            // Bornes approximatives du territoire de la RDC.
++            'latitude' => [...$base, 'numeric', 'between:-13.5,5.5', 'required_with:longitude'],
++            'longitude' => [...$base, 'numeric', 'between:12,31.5', 'required_with:latitude'],
++        ];
++    }
++
++    private function uniqueSlug(string $name, callable $exists): string
++    {
++        $base = Str::slug($name) ?: 'ville';
++        $slug = $base;
++        for ($i = 2; $exists($slug); $i++) {
++            $slug = "{$base}-{$i}";
++        }
++
++        return $slug;
++    }
++}
+diff --git a/app/Http/Controllers/Api/V1/Admin/OrganizationAdminController.php b/app/Http/Controllers/Api/V1/Admin/OrganizationAdminController.php
+index b463500..1e107ec 100644
+--- a/app/Http/Controllers/Api/V1/Admin/OrganizationAdminController.php
++++ b/app/Http/Controllers/Api/V1/Admin/OrganizationAdminController.php
+@@ -26,7 +26,7 @@ public function verificationQueue(Request $request): JsonResponse
+ 
+         $organizations = Organization::query()
+             ->where('verification_status', $status)
+-            ->with(['commune', 'quartier'])
++            ->with(['city', 'commune', 'quartier'])
+             ->orderBy('verification_requested_at')
+             ->paginate(20);
+ 
+@@ -36,7 +36,7 @@ public function verificationQueue(Request $request): JsonResponse
+     public function show(Request $request, Organization $organization): JsonResponse
+     {
+         return ApiResponse::success([
+-            'organization' => new OrganizationDetailResource($organization->load(['commune', 'quartier']), $request->user()),
++            'organization' => new OrganizationDetailResource($organization->load(['city', 'commune', 'quartier']), $request->user()),
+             'documents' => OrganizationDocumentResource::collection($organization->documents()->latest('id')->get()),
+         ]);
+     }
+diff --git a/app/Http/Controllers/Api/V1/Admin/UserAdminController.php b/app/Http/Controllers/Api/V1/Admin/UserAdminController.php
+index e67f11e..20dca2d 100644
+--- a/app/Http/Controllers/Api/V1/Admin/UserAdminController.php
++++ b/app/Http/Controllers/Api/V1/Admin/UserAdminController.php
+@@ -55,11 +55,12 @@ public function index(Request $request): JsonResponse
+ 
+     public function show(User $user): JsonResponse
+     {
+-        $user->load(['roles', 'organizations', 'profile.commune']);
++        $user->load(['roles', 'organizations', 'profile.city', 'profile.commune']);
+ 
+         return ApiResponse::success([
+             ...$this->summary($user),
+             'headline' => $user->profile?->headline,
++            'city' => $user->profile?->city?->name ?? $user->profile?->locality,
+             'commune' => $user->profile?->commune?->name,
+             'email_verified' => $user->email_verified_at !== null,
+             'phone_verified' => $user->phone_verified_at !== null,
+diff --git a/app/Http/Controllers/Api/V1/GeoController.php b/app/Http/Controllers/Api/V1/GeoController.php
+index d33aeba..fcd9ca8 100755
+--- a/app/Http/Controllers/Api/V1/GeoController.php
++++ b/app/Http/Controllers/Api/V1/GeoController.php
+@@ -3,25 +3,59 @@
+ namespace App\Http\Controllers\Api\V1;
+ 
+ use App\Http\Controllers\Controller;
++use App\Http\Resources\CityResource;
+ use App\Http\Resources\CommuneResource;
++use App\Http\Resources\ProvinceResource;
+ use App\Http\Resources\QuartierResource;
+ use App\Http\Responses\ApiResponse;
++use App\Models\City;
+ use App\Models\Commune;
++use App\Models\Province;
+ use Illuminate\Http\JsonResponse;
+ use Illuminate\Http\Request;
+ 
+ /**
+- * Référentiel des communes et quartiers de Kinshasa (Module H).
++ * Référentiel géographique de la RDC (Module H) :
++ * provinces → villes → communes → quartiers.
+  */
+ class GeoController extends Controller
+ {
++    public function provinces(): JsonResponse
++    {
++        $provinces = Province::query()->withCount('cities')->orderBy('name')->get();
++
++        return ApiResponse::success(ProvinceResource::collection($provinces));
++    }
++
++    /** Villes, éventuellement d'une province ; Kinshasa et les chefs-lieux d'abord à l'intérieur de chaque province. */
++    public function cities(Request $request): JsonResponse
++    {
++        $request->validate([
++            'province' => ['sometimes', 'string', 'max:100'],
++        ]);
++
++        $cities = City::query()
++            ->with('province')
++            ->withCount('communes')
++            ->when($request->filled('province'), fn ($query) => $query->whereHas('province', fn ($q) => $q->where('slug', $request->string('province'))))
++            ->orderBy('name')
++            ->get();
++
++        return ApiResponse::success(CityResource::collection($cities));
++    }
++
+     public function communes(Request $request): JsonResponse
+     {
+         $request->validate([
++            'city' => ['sometimes', 'string', 'max:100'],
++            'city_id' => ['sometimes', 'integer'],
+             'district' => ['sometimes', 'string', 'max:50'],
+         ]);
+ 
+         $communes = Commune::query()
++            ->with('city')
++            ->when($request->filled('city_id'), fn ($query) => $query->where('city_id', $request->integer('city_id')))
++            ->when($request->filled('city'), fn ($query) => $query->whereHas('city', fn ($q) => $q->where('slug', $request->string('city'))))
+             ->when($request->filled('district'), fn ($query) => $query->where('district', $request->string('district')))
+             ->withCount('quartiers')
+             ->orderBy('name')
+diff --git a/app/Http/Controllers/Api/V1/Jobs/ApplicationController.php b/app/Http/Controllers/Api/V1/Jobs/ApplicationController.php
+index aeda7cb..40adf85 100644
+--- a/app/Http/Controllers/Api/V1/Jobs/ApplicationController.php
++++ b/app/Http/Controllers/Api/V1/Jobs/ApplicationController.php
+@@ -82,7 +82,7 @@ public function saved(Request $request): JsonResponse
+     {
+         $jobs = $request->user()->savedJobs()
+             ->where('status', JobStatus::Published->value)
+-            ->with(['organization', 'category', 'commune', 'quartier', 'skills'])
++            ->with(['organization', 'category', 'city', 'commune', 'quartier', 'skills'])
+             ->latest('saved_jobs.created_at')
+             ->get();
+ 
+diff --git a/app/Http/Controllers/Api/V1/Jobs/ApplicationReviewController.php b/app/Http/Controllers/Api/V1/Jobs/ApplicationReviewController.php
+index 8861516..ffaec63 100644
+--- a/app/Http/Controllers/Api/V1/Jobs/ApplicationReviewController.php
++++ b/app/Http/Controllers/Api/V1/Jobs/ApplicationReviewController.php
+@@ -25,9 +25,9 @@ class ApplicationReviewController extends Controller
+     private const RELATIONS = [
+         'jobOffer.organization',
+         'jobOffer.skills',
+-        'candidate.profile.commune',
++        'candidate.profile.city', 'candidate.profile.commune',
+         'candidate.skills',
+-        'candidate.experiences.commune',
++        'candidate.experiences.city', 'candidate.experiences.commune',
+         'candidate.educations',
+         'history.author',
+     ];
+diff --git a/app/Http/Controllers/Api/V1/Jobs/InterviewManageController.php b/app/Http/Controllers/Api/V1/Jobs/InterviewManageController.php
+index 56e7db5..1398146 100644
+--- a/app/Http/Controllers/Api/V1/Jobs/InterviewManageController.php
++++ b/app/Http/Controllers/Api/V1/Jobs/InterviewManageController.php
+@@ -20,7 +20,7 @@
+ /** Entretiens côté équipe de recrutement. */
+ class InterviewManageController extends Controller
+ {
+-    private const RELATIONS = ['slots', 'commune', 'organization', 'application.jobOffer', 'application.candidate'];
++    private const RELATIONS = ['slots', 'commune.city', 'organization', 'application.jobOffer', 'application.candidate'];
+ 
+     public function __construct(private readonly InterviewService $service) {}
+ 
+diff --git a/app/Http/Controllers/Api/V1/Jobs/JobController.php b/app/Http/Controllers/Api/V1/Jobs/JobController.php
+index 929d735..98a66b9 100644
+--- a/app/Http/Controllers/Api/V1/Jobs/JobController.php
++++ b/app/Http/Controllers/Api/V1/Jobs/JobController.php
+@@ -31,6 +31,8 @@ public function index(Request $request, Features $features): JsonResponse
+             'contract_type' => ['nullable', Rule::enum(ContractType::class)],
+             'workplace_type' => ['nullable', Rule::enum(WorkplaceType::class)],
+             'education_level' => ['nullable', Rule::enum(EducationLevel::class)],
++            'province_id' => ['nullable', 'integer'],
++            'city_id' => ['nullable', 'integer'],
+             'commune_id' => ['nullable', 'integer'],
+             'organization' => ['nullable', 'string', 'max:170'],
+             'salary_min' => ['nullable', 'integer', 'min:0'],
+@@ -50,7 +52,7 @@ public function index(Request $request, Features $features): JsonResponse
+ 
+         $query = JobOffer::query()
+             ->open()
+-            ->with(['organization', 'category', 'commune', 'quartier', 'skills'])
++            ->with(['organization', 'category', 'city', 'commune', 'quartier', 'skills'])
+             ->when($request->filled('q'), function ($query) use ($request) {
+                 $term = '%'.addcslashes($request->string('q')->toString(), '%_').'%';
+                 $query->where(fn ($q) => $q->where('title', 'like', $term)->orWhere('description', 'like', $term));
+@@ -59,6 +61,13 @@ public function index(Request $request, Features $features): JsonResponse
+             ->when($request->filled('contract_type'), fn ($q) => $q->where('contract_type', $request->string('contract_type')))
+             ->when($request->filled('workplace_type'), fn ($q) => $q->where('workplace_type', $request->string('workplace_type')))
+             ->when($request->filled('education_level'), fn ($q) => $q->where('education_level', $request->string('education_level')))
++            // Une ville ou une province : les postes en télétravail restent proposés, ils sont accessibles de partout.
++            ->when($request->filled('city_id'), fn ($q) => $q->where(fn ($w) => $w
++                ->where('city_id', $request->integer('city_id'))
++                ->orWhere('workplace_type', WorkplaceType::Remote->value)))
++            ->when($request->filled('province_id') && ! $request->filled('city_id'), fn ($q) => $q->where(fn ($w) => $w
++                ->whereHas('city', fn ($c) => $c->where('province_id', $request->integer('province_id')))
++                ->orWhere('workplace_type', WorkplaceType::Remote->value)))
+             ->when($request->filled('commune_id'), fn ($q) => $q->where('commune_id', $request->integer('commune_id')))
+             ->when($request->filled('organization'), fn ($q) => $q->whereHas('organization', fn ($o) => $o->where('slug', $request->string('organization'))))
+             ->when($request->filled('salary_min'), fn ($q) => $q
+@@ -94,7 +103,7 @@ public function show(Request $request, string $slug): JsonResponse
+         $job = JobOffer::query()
+             ->open()
+             ->where('slug', $slug)
+-            ->with(['organization', 'category', 'commune', 'quartier', 'skills'])
++            ->with(['organization', 'category', 'city', 'commune', 'quartier', 'skills'])
+             ->firstOrFail();
+ 
+         $job->increment('views_count');
+diff --git a/app/Http/Controllers/Api/V1/Jobs/JobManageController.php b/app/Http/Controllers/Api/V1/Jobs/JobManageController.php
+index 4b6c20a..bbfffc2 100644
+--- a/app/Http/Controllers/Api/V1/Jobs/JobManageController.php
++++ b/app/Http/Controllers/Api/V1/Jobs/JobManageController.php
+@@ -26,7 +26,7 @@
+  */
+ class JobManageController extends Controller
+ {
+-    private const RELATIONS = ['organization', 'category', 'commune', 'quartier', 'skills'];
++    private const RELATIONS = ['organization', 'category', 'city', 'commune', 'quartier', 'skills'];
+ 
+     public function index(Request $request, Organization $organization): JsonResponse
+     {
+diff --git a/app/Http/Controllers/Api/V1/Jobs/MyInterviewController.php b/app/Http/Controllers/Api/V1/Jobs/MyInterviewController.php
+index 7db1ae5..1118c3a 100644
+--- a/app/Http/Controllers/Api/V1/Jobs/MyInterviewController.php
++++ b/app/Http/Controllers/Api/V1/Jobs/MyInterviewController.php
+@@ -13,7 +13,7 @@
+ /** Entretiens côté candidat. */
+ class MyInterviewController extends Controller
+ {
+-    private const RELATIONS = ['slots', 'commune', 'organization', 'application.jobOffer', 'application.candidate'];
++    private const RELATIONS = ['slots', 'commune.city', 'organization', 'application.jobOffer', 'application.candidate'];
+ 
+     public function __construct(private readonly InterviewService $service) {}
+ 
+diff --git a/app/Http/Controllers/Api/V1/Jobs/SuggestionController.php b/app/Http/Controllers/Api/V1/Jobs/SuggestionController.php
+index 2d764e5..11de370 100644
+--- a/app/Http/Controllers/Api/V1/Jobs/SuggestionController.php
++++ b/app/Http/Controllers/Api/V1/Jobs/SuggestionController.php
+@@ -43,7 +43,7 @@ public function jobs(Request $request): JsonResponse
+             ->open()
+             ->whereDoesntHave('applications', fn ($q) => $q->where('user_id', $user->id))
+             ->whereDoesntHave('organization.memberships', fn ($q) => $q->where('user_id', $user->id))
+-            ->with(['organization', 'category', 'commune', 'quartier', 'skills'])
++            ->with(['organization', 'category', 'city', 'commune', 'quartier', 'skills'])
+             ->latest('published_at')
+             ->limit(self::MAX_SCANNED)
+             ->get();
+@@ -79,7 +79,7 @@ public function candidates(Request $request, JobOffer $job): JsonResponse
+             ->role(PlatformRole::Candidate->value)
+             ->whereDoesntHave('applications', fn ($q) => $q->where('job_offer_id', $job->id))
+             ->whereDoesntHave('organizations', fn ($q) => $q->whereKey($job->organization_id))
+-            ->with(['profile.commune', 'skills', 'experiences', 'educations', 'roles'])
++            ->with(['profile.city', 'profile.commune', 'skills', 'experiences', 'educations', 'roles'])
+             ->latest('last_login_at')
+             ->limit(self::MAX_SCANNED)
+             ->get()
+@@ -97,6 +97,7 @@ public function candidates(Request $request, JobOffer $job): JsonResponse
+                     'full_name' => $item['user']->full_name,
+                     'headline' => $item['user']->profile?->headline,
+                     'avatar_url' => $item['user']->profile?->avatarUrl(),
++                    'city' => $item['user']->profile?->city?->name ?? $item['user']->profile?->locality,
+                     'commune' => $item['user']->profile?->commune?->name,
+                     'availability' => $item['user']->profile?->availability?->label(),
+                     'skills' => $item['user']->skills->pluck('name')->take(8)->values(),
+diff --git a/app/Http/Controllers/Api/V1/Me/ExperienceController.php b/app/Http/Controllers/Api/V1/Me/ExperienceController.php
+index 6fc5602..7a0d279 100755
+--- a/app/Http/Controllers/Api/V1/Me/ExperienceController.php
++++ b/app/Http/Controllers/Api/V1/Me/ExperienceController.php
+@@ -6,9 +6,11 @@
+ use App\Http\Controllers\Controller;
+ use App\Http\Resources\ExperienceResource;
+ use App\Http\Responses\ApiResponse;
++use App\Models\Commune;
+ use Illuminate\Http\JsonResponse;
+ use Illuminate\Http\Request;
+ use Illuminate\Validation\Rule;
++use Illuminate\Validation\ValidationException;
+ 
+ /**
+  * Expériences de l'utilisateur. Chacun ne voit et ne modifie que les siennes.
+@@ -17,14 +19,14 @@ class ExperienceController extends Controller
+ {
+     public function index(Request $request): JsonResponse
+     {
+-        return ApiResponse::success(ExperienceResource::collection($request->user()->experiences()->with('commune')->get()));
++        return ApiResponse::success(ExperienceResource::collection($request->user()->experiences()->with(['city', 'commune'])->get()));
+     }
+ 
+     public function store(Request $request): JsonResponse
+     {
+         $experience = $request->user()->experiences()->create($this->validated($request));
+ 
+-        return ApiResponse::created(new ExperienceResource($experience->load('commune')), 'Expérience ajoutée.');
++        return ApiResponse::created(new ExperienceResource($experience->load(['city', 'commune'])), 'Expérience ajoutée.');
+     }
+ 
+     public function update(Request $request, int $experience): JsonResponse
+@@ -32,7 +34,7 @@ public function update(Request $request, int $experience): JsonResponse
+         $model = $request->user()->experiences()->findOrFail($experience);
+         $model->update($this->validated($request));
+ 
+-        return ApiResponse::success(new ExperienceResource($model->load('commune')), 'Expérience mise à jour.');
++        return ApiResponse::success(new ExperienceResource($model->load(['city', 'commune'])), 'Expérience mise à jour.');
+     }
+ 
+     public function destroy(Request $request, int $experience): JsonResponse
+@@ -47,6 +49,7 @@ private function validated(Request $request): array
+         $data = $request->validate([
+             'position' => ['required', 'string', 'max:150'],
+             'company_name' => ['required', 'string', 'max:150'],
++            'city_id' => ['nullable', 'integer', 'exists:cities,id'],
+             'commune_id' => ['nullable', 'integer', 'exists:communes,id'],
+             'location' => ['nullable', 'string', 'max:150'],
+             'employment_type' => ['nullable', Rule::enum(EmploymentType::class)],
+@@ -64,6 +67,11 @@ private function validated(Request $request): array
+             'end_date' => 'date de fin',
+         ]);
+ 
+-        return $data + ['end_date' => null];
++        if (! empty($data['commune_id']) && ! empty($data['city_id'])
++            && (int) Commune::whereKey($data['commune_id'])->value('city_id') !== (int) $data['city_id']) {
++            throw ValidationException::withMessages(['commune_id' => 'Cette commune n’appartient pas à la ville choisie.']);
++        }
++
++        return $data + ['city_id' => null, 'end_date' => null];
+     }
+ }
+diff --git a/app/Http/Controllers/Api/V1/Organizations/OrganizationController.php b/app/Http/Controllers/Api/V1/Organizations/OrganizationController.php
+index 33e9d5e..5d9fb28 100644
+--- a/app/Http/Controllers/Api/V1/Organizations/OrganizationController.php
++++ b/app/Http/Controllers/Api/V1/Organizations/OrganizationController.php
+@@ -24,6 +24,7 @@ public function index(Request $request): JsonResponse
+         $request->validate([
+             'q' => ['nullable', 'string', 'max:100'],
+             'sector' => ['nullable', Rule::in(array_keys(config('edl.organizations.sectors')))],
++            'city_id' => ['nullable', 'integer'],
+             'commune_id' => ['nullable', 'integer'],
+             'type' => ['nullable', Rule::in(['company', 'training_organization'])],
+             'verified' => ['nullable', 'boolean'],
+@@ -34,10 +35,11 @@ public function index(Request $request): JsonResponse
+             ->where('status', Organization::STATUS_ACTIVE)
+             ->when($request->filled('q'), fn ($query) => $query->where('name', 'like', '%'.addcslashes($request->string('q'), '%_').'%'))
+             ->when($request->filled('sector'), fn ($query) => $query->where('sector', $request->string('sector')))
++            ->when($request->filled('city_id'), fn ($query) => $query->where('city_id', $request->integer('city_id')))
+             ->when($request->filled('commune_id'), fn ($query) => $query->where('commune_id', $request->integer('commune_id')))
+             ->when($request->filled('type'), fn ($query) => $query->where('type', $request->string('type')))
+             ->when($request->boolean('verified'), fn ($query) => $query->where('verification_status', VerificationStatus::Verified->value))
+-            ->with(['commune', 'quartier'])
++            ->with(['city', 'commune', 'quartier'])
+             // Les organisations vérifiées d'abord, puis par nom.
+             ->orderByRaw('verification_status = ? desc', [VerificationStatus::Verified->value])
+             ->orderBy('name')
+@@ -50,7 +52,7 @@ public function show(string $slug): JsonResponse
+     {
+         $organization = Organization::where('slug', $slug)
+             ->where('status', Organization::STATUS_ACTIVE)
+-            ->with(['commune', 'quartier'])
++            ->with(['city', 'commune', 'quartier'])
+             ->firstOrFail();
+ 
+         return ApiResponse::success(new OrganizationResource($organization));
+@@ -60,7 +62,7 @@ public function store(OrganizationRequest $request, OrganizationService $service
+     {
+         $organization = $service->create($request->user(), $request->validated());
+ 
+-        return ApiResponse::created(new OrganizationDetailResource($organization->fresh(['commune', 'quartier']), $request->user()), 'Organisation créée.');
++        return ApiResponse::created(new OrganizationDetailResource($organization->fresh(['city', 'commune', 'quartier']), $request->user()), 'Organisation créée.');
+     }
+ 
+     /** Vue interne (membres et équipe de vérification). */
+@@ -68,7 +70,7 @@ public function internal(Request $request, Organization $organization): JsonResp
+     {
+         $this->authorize('viewInternal', $organization);
+ 
+-        return ApiResponse::success(new OrganizationDetailResource($organization->load(['commune', 'quartier']), $request->user()));
++        return ApiResponse::success(new OrganizationDetailResource($organization->load(['city', 'commune', 'quartier']), $request->user()));
+     }
+ 
+     public function update(OrganizationRequest $request, Organization $organization, VerificationService $verification, AuditLogger $audit): JsonResponse
+@@ -86,7 +88,7 @@ public function update(OrganizationRequest $request, Organization $organization,
+         $audit->log('organization.updated', $organization, $request->user(), $before, $organization->only(array_keys($request->validated())));
+         $verification->invalidateIfLegalDataChanged($organization, $request->user());
+ 
+-        return ApiResponse::success(new OrganizationDetailResource($organization->fresh(['commune', 'quartier']), $request->user()), 'Organisation mise à jour.');
++        return ApiResponse::success(new OrganizationDetailResource($organization->fresh(['city', 'commune', 'quartier']), $request->user()), 'Organisation mise à jour.');
+     }
+ 
+     public function destroy(Request $request, Organization $organization, AuditLogger $audit): JsonResponse
+@@ -108,7 +110,7 @@ public function destroy(Request $request, Organization $organization, AuditLogge
+     /** Organisations dont l'utilisateur est membre, avec son rôle. */
+     public function mine(Request $request): JsonResponse
+     {
+-        $organizations = $request->user()->organizations()->with(['commune', 'quartier'])->orderBy('name')->get();
++        $organizations = $request->user()->organizations()->with(['city', 'commune', 'quartier'])->orderBy('name')->get();
+ 
+         return ApiResponse::success($organizations->map(fn (Organization $organization) => [
+             ...(new OrganizationResource($organization))->resolve($request),
+diff --git a/app/Http/Requests/Concerns/ValidatesLocation.php b/app/Http/Requests/Concerns/ValidatesLocation.php
+new file mode 100644
+index 0000000..f6279ba
+--- /dev/null
++++ b/app/Http/Requests/Concerns/ValidatesLocation.php
+@@ -0,0 +1,53 @@
++<?php
++
++namespace App\Http\Requests\Concerns;
++
++use App\Models\Commune;
++use App\Models\Quartier;
++use Illuminate\Database\Eloquent\Model;
++use Illuminate\Validation\Validator;
++
++/**
++ * Règles communes de localisation (ville → commune → quartier, saisies libres de secours).
++ * La cohérence finale (ville déduite de la commune, etc.) est assurée par le trait de modèle HasLocation.
++ */
++trait ValidatesLocation
++{
++    protected function locationRules(bool $quartiers = true, bool $locality = true, string $presence = 'sometimes'): array
++    {
++        $base = $presence === 'sometimes' ? ['sometimes', 'nullable'] : ['nullable'];
++
++        return array_filter([
++            'city_id' => [...$base, 'integer', 'exists:cities,id'],
++            'locality' => $locality ? [...$base, 'string', 'max:150'] : null,
++            'commune_id' => [...$base, 'integer', 'exists:communes,id'],
++            'quartier_id' => $quartiers ? [...$base, 'integer', 'exists:quartiers,id'] : null,
++            'quartier_name' => $quartiers ? [...$base, 'string', 'max:150'] : null,
++        ]);
++    }
++
++    /** Vérifie que la commune appartient à la ville et le quartier à la commune (valeurs envoyées ou déjà enregistrées). */
++    protected function checkLocation(Validator $validator, ?Model $current = null): void
++    {
++        if ($validator->errors()->hasAny(['city_id', 'commune_id', 'quartier_id'])) {
++            return;
++        }
++
++        $communeId = $this->has('commune_id') ? $this->input('commune_id') : $current?->commune_id;
++
++        if ($communeId && $this->filled('city_id')) {
++            $communeCity = Commune::whereKey($communeId)->value('city_id');
++            // Une commune ancienne et une nouvelle ville : le modèle effacera la commune, pas d'erreur.
++            if ($this->has('commune_id') && (int) $communeCity !== $this->integer('city_id')) {
++                $validator->errors()->add('commune_id', 'Cette commune n’appartient pas à la ville choisie.');
++            }
++        }
++
++        if ($this->filled('quartier_id')) {
++            $quartierCommune = Quartier::whereKey($this->integer('quartier_id'))->value('commune_id');
++            if ((int) $quartierCommune !== (int) $communeId) {
++                $validator->errors()->add('quartier_id', 'Ce quartier n’appartient pas à la commune choisie.');
++            }
++        }
++    }
++}
+diff --git a/app/Http/Requests/JobOfferRequest.php b/app/Http/Requests/JobOfferRequest.php
+index 5d3e2f8..3e1056d 100644
+--- a/app/Http/Requests/JobOfferRequest.php
++++ b/app/Http/Requests/JobOfferRequest.php
+@@ -8,7 +8,7 @@
+ use App\Enums\SalaryPeriod;
+ use App\Enums\WorkplaceType;
+ use App\Enums\WorkSchedule;
+-use App\Models\Quartier;
++use App\Http\Requests\Concerns\ValidatesLocation;
+ use Illuminate\Foundation\Http\FormRequest;
+ use Illuminate\Validation\Rule;
+ use Illuminate\Validation\Validator;
+@@ -16,6 +16,8 @@
+ /** Champs d'une offre (cahier §B.1). POST : création ; PUT : modification partielle. */
+ class JobOfferRequest extends FormRequest
+ {
++    use ValidatesLocation;
++
+     public function rules(): array
+     {
+         $required = $this->isMethod('post') ? 'required' : 'sometimes';
+@@ -45,8 +47,7 @@ public function rules(): array
+             'questions.*.label' => ['required', 'string', 'max:300'],
+             'questions.*.required' => ['sometimes', 'boolean'],
+ 
+-            'commune_id' => ['sometimes', 'nullable', 'integer', 'exists:communes,id'],
+-            'quartier_id' => ['sometimes', 'nullable', 'integer', 'exists:quartiers,id'],
++            ...$this->locationRules(),
+             'address' => ['sometimes', 'nullable', 'string', 'max:255'],
+             'latitude' => ['nullable', 'numeric', 'between:-90,90', 'required_with:longitude'],
+             'longitude' => ['nullable', 'numeric', 'between:-180,180', 'required_with:latitude'],
+@@ -84,14 +85,7 @@ public function after(): array
+     {
+         return [
+             function (Validator $validator) {
+-                if ($this->filled('quartier_id')) {
+-                    $communeId = $this->input('commune_id', $this->route('job')?->commune_id);
+-                    $quartier = Quartier::find($this->integer('quartier_id'));
+-
+-                    if ($quartier && (int) $quartier->commune_id !== (int) $communeId) {
+-                        $validator->errors()->add('quartier_id', 'Ce quartier n’appartient pas à la commune choisie.');
+-                    }
+-                }
++                $this->checkLocation($validator, $this->route('job'));
+             },
+         ];
+     }
+diff --git a/app/Http/Requests/Me/UpdateProfileRequest.php b/app/Http/Requests/Me/UpdateProfileRequest.php
+index d6f7089..2ac6a0f 100755
+--- a/app/Http/Requests/Me/UpdateProfileRequest.php
++++ b/app/Http/Requests/Me/UpdateProfileRequest.php
+@@ -4,13 +4,15 @@
+ 
+ use App\Enums\Availability;
+ use App\Enums\Visibility;
+-use App\Models\Quartier;
++use App\Http\Requests\Concerns\ValidatesLocation;
+ use Illuminate\Foundation\Http\FormRequest;
+ use Illuminate\Validation\Rule;
+ use Illuminate\Validation\Validator;
+ 
+ class UpdateProfileRequest extends FormRequest
+ {
++    use ValidatesLocation;
++
+     public function rules(): array
+     {
+         return [
+@@ -22,9 +24,7 @@ public function rules(): array
+             'bio' => ['sometimes', 'nullable', 'string', 'max:2000'],
+             'birth_date' => ['sometimes', 'nullable', 'date', 'before:-14 years', 'after:1900-01-01'],
+ 
+-            'commune_id' => ['sometimes', 'nullable', 'integer', 'exists:communes,id'],
+-            'quartier_id' => ['sometimes', 'nullable', 'integer', 'exists:quartiers,id'],
+-            'quartier_name' => ['sometimes', 'nullable', 'string', 'max:150'],
++            ...$this->locationRules(),
+             // Sans « sometimes » : si l'une est envoyée, l'autre devient obligatoire.
+             'latitude' => ['nullable', 'numeric', 'between:-90,90', 'required_with:longitude'],
+             'longitude' => ['nullable', 'numeric', 'between:-180,180', 'required_with:latitude'],
+@@ -59,14 +59,7 @@ function (Validator $validator) {
+                     $validator->errors()->add('visibility', 'Groupe de visibilité inconnu : '.implode(', ', $unknown).'.');
+                 }
+ 
+-                if ($this->filled('quartier_id')) {
+-                    $communeId = $this->input('commune_id', $this->user()->profile?->commune_id);
+-                    $quartier = Quartier::find($this->integer('quartier_id'));
+-
+-                    if ($quartier && (int) $quartier->commune_id !== (int) $communeId) {
+-                        $validator->errors()->add('quartier_id', 'Ce quartier n’appartient pas à la commune choisie.');
+-                    }
+-                }
++                $this->checkLocation($validator, $this->user()->profile);
+             },
+         ];
+     }
+diff --git a/app/Http/Requests/OrganizationRequest.php b/app/Http/Requests/OrganizationRequest.php
+index 5d578fe..330393e 100644
+--- a/app/Http/Requests/OrganizationRequest.php
++++ b/app/Http/Requests/OrganizationRequest.php
+@@ -5,8 +5,8 @@
+ use App\Enums\OrganizationSize;
+ use App\Enums\OrganizationType;
+ use App\Enums\RegistrationType;
+-use App\Models\Quartier;
+ use App\Rules\ValidPhoneNumber;
++use App\Http\Requests\Concerns\ValidatesLocation;
+ use Illuminate\Foundation\Http\FormRequest;
+ use Illuminate\Validation\Rule;
+ use Illuminate\Validation\Validator;
+@@ -14,6 +14,8 @@
+ /** Création (POST) et modification (PUT) d'une organisation. */
+ class OrganizationRequest extends FormRequest
+ {
++    use ValidatesLocation;
++
+     public function rules(): array
+     {
+         $creating = $this->isMethod('post');
+@@ -35,9 +37,7 @@ public function rules(): array
+             'email' => ['sometimes', 'nullable', 'email:rfc', 'max:191'],
+             'phone' => ['sometimes', 'nullable', 'string', 'max:25', new ValidPhoneNumber],
+             'website' => ['sometimes', 'nullable', 'url:https,http', 'max:255'],
+-            'commune_id' => ['sometimes', 'nullable', 'integer', 'exists:communes,id'],
+-            'quartier_id' => ['sometimes', 'nullable', 'integer', 'exists:quartiers,id'],
+-            'quartier_name' => ['sometimes', 'nullable', 'string', 'max:150'],
++            ...$this->locationRules(),
+             'address' => ['sometimes', 'nullable', 'string', 'max:255'],
+         ];
+     }
+@@ -61,14 +61,7 @@ public function after(): array
+     {
+         return [
+             function (Validator $validator) {
+-                if ($this->filled('quartier_id')) {
+-                    $communeId = $this->input('commune_id', $this->route('organization')?->commune_id);
+-                    $quartier = Quartier::find($this->integer('quartier_id'));
+-
+-                    if ($quartier && (int) $quartier->commune_id !== (int) $communeId) {
+-                        $validator->errors()->add('quartier_id', 'Ce quartier n’appartient pas à la commune choisie.');
+-                    }
+-                }
++                $this->checkLocation($validator, $this->route('organization'));
+             },
+         ];
+     }
+diff --git a/app/Http/Resources/ApplicationReviewResource.php b/app/Http/Resources/ApplicationReviewResource.php
+index cc15c45..6fb1554 100644
+--- a/app/Http/Resources/ApplicationReviewResource.php
++++ b/app/Http/Resources/ApplicationReviewResource.php
+@@ -35,6 +35,7 @@ public function toArray(Request $request): array
+                 'avatar_url' => $profile?->avatarUrl(),
+                 'email' => $candidate->email_verified_at ? $candidate->email : null,
+                 'phone' => $candidate->phone_verified_at ? $candidate->phone : null,
++                'city' => $profile?->city?->name ?? $profile?->locality,
+                 'commune' => $profile?->commune?->name,
+                 'availability' => $profile?->availability?->label(),
+                 'trust_level' => $candidate->trust_level->label(),
+diff --git a/app/Http/Resources/CityResource.php b/app/Http/Resources/CityResource.php
+new file mode 100644
+index 0000000..5ce89bf
+--- /dev/null
++++ b/app/Http/Resources/CityResource.php
+@@ -0,0 +1,26 @@
++<?php
++
++namespace App\Http\Resources;
++
++use Illuminate\Http\Request;
++use Illuminate\Http\Resources\Json\JsonResource;
++
++/** @mixin \App\Models\City */
++class CityResource extends JsonResource
++{
++    public function toArray(Request $request): array
++    {
++        return [
++            'id' => $this->id,
++            'name' => $this->name,
++            'slug' => $this->slug,
++            'kind' => $this->kind,
++            'is_capital' => $this->is_capital,
++            'province_id' => $this->province_id,
++            'province' => $this->whenLoaded('province', fn () => $this->province->name),
++            'latitude' => $this->latitude,
++            'longitude' => $this->longitude,
++            'communes_count' => $this->whenCounted('communes'),
++        ];
++    }
++}
+diff --git a/app/Http/Resources/CommuneResource.php b/app/Http/Resources/CommuneResource.php
+index 14f563c..a556035 100755
+--- a/app/Http/Resources/CommuneResource.php
++++ b/app/Http/Resources/CommuneResource.php
+@@ -14,7 +14,8 @@ public function toArray(Request $request): array
+             'id' => $this->id,
+             'name' => $this->name,
+             'slug' => $this->slug,
+-            'city' => $this->city,
++            'city_id' => $this->city_id,
++            'city' => $this->whenLoaded('city', fn () => $this->city->name),
+             'district' => $this->district,
+             'latitude' => $this->latitude,
+             'longitude' => $this->longitude,
+diff --git a/app/Http/Resources/ExperienceResource.php b/app/Http/Resources/ExperienceResource.php
+index 3189372..9f45ec7 100755
+--- a/app/Http/Resources/ExperienceResource.php
++++ b/app/Http/Resources/ExperienceResource.php
+@@ -14,6 +14,8 @@ public function toArray(Request $request): array
+             'id' => $this->id,
+             'position' => $this->position,
+             'company_name' => $this->company_name,
++            'city_id' => $this->city_id,
++            'city' => $this->relationLoaded('city') ? $this->city?->name : null,
+             'commune' => $this->commune?->name,
+             'commune_id' => $this->commune_id,
+             'location' => $this->location,
+diff --git a/app/Http/Resources/InterviewResource.php b/app/Http/Resources/InterviewResource.php
+index e6e93a5..6d1c934 100644
+--- a/app/Http/Resources/InterviewResource.php
++++ b/app/Http/Resources/InterviewResource.php
+@@ -26,6 +26,7 @@ public function toArray(Request $request): array
+             'location' => [
+                 'address' => $this->location,
+                 'commune' => $this->commune?->name,
++                'city' => $this->commune?->city?->name,
+                 'latitude' => $this->latitude,
+                 'longitude' => $this->longitude,
+             ],
+diff --git a/app/Http/Resources/JobOfferManageResource.php b/app/Http/Resources/JobOfferManageResource.php
+index cf0ae8f..72faab8 100644
+--- a/app/Http/Resources/JobOfferManageResource.php
++++ b/app/Http/Resources/JobOfferManageResource.php
+@@ -24,8 +24,11 @@ public function toArray(Request $request): array
+                 'currency' => $this->salary_currency?->value,
+                 'period' => $this->salary_period?->value,
+             ],
++            'city_id' => $this->city_id,
++            'locality' => $this->locality,
+             'commune_id' => $this->commune_id,
+             'quartier_id' => $this->quartier_id,
++            'quartier_name' => $this->quartier_name,
+             'category_id' => $this->category_id,
+             'views_count' => $this->views_count,
+             'applications_count' => $this->whenCounted('applications'),
+diff --git a/app/Http/Resources/JobOfferResource.php b/app/Http/Resources/JobOfferResource.php
+index 46bf8f2..bfdb3a7 100644
+--- a/app/Http/Resources/JobOfferResource.php
++++ b/app/Http/Resources/JobOfferResource.php
+@@ -57,8 +57,9 @@ public function toArray(Request $request): array
+             ], $this->questions ?? [], array_keys($this->questions ?? []))),
+             'skills' => $this->skills->map(fn ($skill) => ['name' => $skill->name, 'required' => (bool) $skill->pivot->required])->values(),
+             'location' => [
++                'city' => $this->city?->name ?? $this->locality,
+                 'commune' => $this->commune?->name,
+-                'quartier' => $this->quartier?->name,
++                'quartier' => $this->quartier?->name ?? $this->quartier_name,
+                 'address' => $this->address,
+                 'latitude' => $this->latitude,
+                 'longitude' => $this->longitude,
+diff --git a/app/Http/Resources/OrganizationDetailResource.php b/app/Http/Resources/OrganizationDetailResource.php
+index 5ddb11b..dd1531c 100644
+--- a/app/Http/Resources/OrganizationDetailResource.php
++++ b/app/Http/Resources/OrganizationDetailResource.php
+@@ -34,6 +34,8 @@ public function toArray(Request $request): array
+             'rccm' => $this->rccm,
+             'id_nat' => $this->id_nat,
+             'nif' => $this->nif,
++            'city_id' => $this->city_id,
++            'locality' => $this->locality,
+             'commune_id' => $this->commune_id,
+             'quartier_id' => $this->quartier_id,
+             'status' => $this->status,
+diff --git a/app/Http/Resources/OrganizationResource.php b/app/Http/Resources/OrganizationResource.php
+index a7ae50c..e5fb467 100644
+--- a/app/Http/Resources/OrganizationResource.php
++++ b/app/Http/Resources/OrganizationResource.php
+@@ -35,6 +35,7 @@ public function toArray(Request $request): array
+             'phone' => $this->phone,
+             'website' => $this->website,
+             'location' => [
++                'city' => $this->city?->name ?? $this->locality,
+                 'commune' => $this->commune?->name,
+                 'quartier' => $this->quartier?->name ?? $this->quartier_name,
+                 'address' => $this->address,
+diff --git a/app/Http/Resources/ProfileResource.php b/app/Http/Resources/ProfileResource.php
+index 20a9c00..4c754ed 100755
+--- a/app/Http/Resources/ProfileResource.php
++++ b/app/Http/Resources/ProfileResource.php
+@@ -35,6 +35,9 @@ public function toArray(Request $request): array
+             'avatar_url' => $profile?->avatarUrl(),
+             'birth_date' => $profile?->birth_date?->toDateString(),
+             'location' => [
++                'city_id' => $profile?->city_id,
++                'city' => $profile?->city?->name,
++                'locality' => $profile?->locality,
+                 'commune_id' => $profile?->commune_id,
+                 'commune' => $profile?->commune?->name,
+                 'quartier_id' => $profile?->quartier_id,
+@@ -64,7 +67,7 @@ private function completion(User $user): int
+             $profile?->headline !== null,
+             $profile?->bio !== null,
+             $profile?->avatar_path !== null,
+-            $profile?->commune_id !== null,
++            $profile?->city_id !== null || $profile?->locality !== null,
+             $profile?->availability !== null,
+             ! empty($profile?->languages),
+             $user->skills->isNotEmpty(),
+diff --git a/app/Http/Resources/ProvinceResource.php b/app/Http/Resources/ProvinceResource.php
+new file mode 100644
+index 0000000..7339e92
+--- /dev/null
++++ b/app/Http/Resources/ProvinceResource.php
+@@ -0,0 +1,20 @@
++<?php
++
++namespace App\Http\Resources;
++
++use Illuminate\Http\Request;
++use Illuminate\Http\Resources\Json\JsonResource;
++
++/** @mixin \App\Models\Province */
++class ProvinceResource extends JsonResource
++{
++    public function toArray(Request $request): array
++    {
++        return [
++            'id' => $this->id,
++            'name' => $this->name,
++            'slug' => $this->slug,
++            'cities_count' => $this->whenCounted('cities'),
++        ];
++    }
++}
+diff --git a/app/Http/Resources/PublicProfileResource.php b/app/Http/Resources/PublicProfileResource.php
+index 682ef3b..61b69a1 100755
+--- a/app/Http/Resources/PublicProfileResource.php
++++ b/app/Http/Resources/PublicProfileResource.php
+@@ -43,6 +43,7 @@ public function toArray(Request $request): array
+                 'phone' => $user->phone_verified_at ? $user->phone : null,
+             ]),
+             'location' => $this->when($can('location'), fn () => [
++                'city' => $profile->city?->name ?? $profile->locality,
+                 'commune' => $profile->commune?->name,
+                 'quartier' => $profile->quartierLabel(),
+             ]),
+diff --git a/app/Models/City.php b/app/Models/City.php
+new file mode 100644
+index 0000000..04de9cf
+--- /dev/null
++++ b/app/Models/City.php
+@@ -0,0 +1,33 @@
++<?php
++
++namespace App\Models;
++
++use Illuminate\Database\Eloquent\Model;
++use Illuminate\Database\Eloquent\Relations\BelongsTo;
++use Illuminate\Database\Eloquent\Relations\HasMany;
++
++class City extends Model
++{
++    public const KINDS = ['ville', 'cite'];
++
++    protected $fillable = ['province_id', 'name', 'slug', 'kind', 'is_capital', 'latitude', 'longitude'];
++
++    protected function casts(): array
++    {
++        return [
++            'is_capital' => 'boolean',
++            'latitude' => 'float',
++            'longitude' => 'float',
++        ];
++    }
++
++    public function province(): BelongsTo
++    {
++        return $this->belongsTo(Province::class);
++    }
++
++    public function communes(): HasMany
++    {
++        return $this->hasMany(Commune::class)->orderBy('name');
++    }
++}
+diff --git a/app/Models/Commune.php b/app/Models/Commune.php
+index 9460e05..2cf8f80 100755
+--- a/app/Models/Commune.php
++++ b/app/Models/Commune.php
+@@ -3,11 +3,12 @@
+ namespace App\Models;
+ 
+ use Illuminate\Database\Eloquent\Model;
++use Illuminate\Database\Eloquent\Relations\BelongsTo;
+ use Illuminate\Database\Eloquent\Relations\HasMany;
+ 
+ class Commune extends Model
+ {
+-    protected $fillable = ['name', 'slug', 'city', 'district', 'latitude', 'longitude'];
++    protected $fillable = ['city_id', 'name', 'slug', 'district', 'latitude', 'longitude'];
+ 
+     protected function casts(): array
+     {
+@@ -17,9 +18,9 @@ protected function casts(): array
+         ];
+     }
+ 
+-    public function getRouteKeyName(): string
++    public function city(): BelongsTo
+     {
+-        return 'slug';
++        return $this->belongsTo(City::class);
+     }
+ 
+     public function quartiers(): HasMany
+diff --git a/app/Models/Concerns/HasLocation.php b/app/Models/Concerns/HasLocation.php
+new file mode 100644
+index 0000000..4bd847b
+--- /dev/null
++++ b/app/Models/Concerns/HasLocation.php
+@@ -0,0 +1,96 @@
++<?php
++
++namespace App\Models\Concerns;
++
++use App\Models\City;
++use App\Models\Commune;
++use App\Models\Quartier;
++use Illuminate\Database\Eloquent\Relations\BelongsTo;
++
++/**
++ * Localisation hiérarchique (ville → commune → quartier) avec saisies libres
++ * de secours (« locality » pour une localité hors référentiel, « quartier_name »
++ * pour un quartier non listé).
++ *
++ * Garantit la cohérence à l'enregistrement, quel que soit le point d'entrée :
++ * la ville se déduit de la commune, un changement de ville efface la commune
++ * et le quartier devenus incohérents, une ville du référentiel efface la localité libre.
++ */
++trait HasLocation
++{
++    public static function bootHasLocation(): void
++    {
++        static::saving(function ($model) {
++            $columns = $model->locationColumns();
++            $watched = array_intersect(['city_id', 'commune_id', 'quartier_id', 'locality'], ['city_id', 'commune_id', ...$columns]);
++
++            if ($model->exists && ! $model->isDirty($watched)) {
++                return;
++            }
++
++            if ($model->commune_id !== null) {
++                $communeCity = Commune::whereKey($model->commune_id)->value('city_id');
++
++                if ($model->city_id === null || ! $model->isDirty('city_id')) {
++                    $model->city_id = $communeCity;
++                } elseif ((int) $model->city_id !== (int) $communeCity) {
++                    // La ville a changé sans nouvelle commune : l'ancienne commune ne vaut plus.
++                    $model->commune_id = null;
++                }
++            }
++
++            if ($model->commune_id === null) {
++                if (in_array('quartier_id', $columns, true)) {
++                    $model->quartier_id = null;
++                }
++                if (in_array('quartier_name', $columns, true) && $model->isDirty('commune_id')) {
++                    $model->quartier_name = null;
++                }
++            } elseif (in_array('quartier_id', $columns, true) && $model->quartier_id !== null) {
++                $quartierCommune = Quartier::whereKey($model->quartier_id)->value('commune_id');
++                if ((int) $quartierCommune !== (int) $model->commune_id) {
++                    $model->quartier_id = null;
++                }
++            }
++
++            if (in_array('quartier_name', $columns, true) && in_array('quartier_id', $columns, true) && $model->quartier_id !== null) {
++                $model->quartier_name = null;
++            }
++
++            if (in_array('locality', $columns, true) && $model->city_id !== null) {
++                $model->locality = null;
++            }
++        });
++    }
++
++    /** Colonnes de localisation présentes sur ce modèle, en plus de city_id et commune_id. */
++    protected function locationColumns(): array
++    {
++        return ['quartier_id', 'quartier_name', 'locality'];
++    }
++
++    public function city(): BelongsTo
++    {
++        return $this->belongsTo(City::class);
++    }
++
++    public function commune(): BelongsTo
++    {
++        return $this->belongsTo(Commune::class);
++    }
++
++    /** Libellé lisible : « Quartier, Commune, Ville » ou la localité libre. */
++    public function locationLabel(): ?string
++    {
++        $parts = array_filter([
++            $this->relationLoaded('commune') ? $this->commune?->name : null,
++            $this->relationLoaded('city') ? $this->city?->name : null,
++        ]);
++
++        if ($parts === [] && ($this->locality ?? null)) {
++            return $this->locality;
++        }
++
++        return $parts === [] ? null : implode(', ', $parts);
++    }
++}
+diff --git a/app/Models/Experience.php b/app/Models/Experience.php
+index 98f51d5..c8a5831 100755
+--- a/app/Models/Experience.php
++++ b/app/Models/Experience.php
+@@ -3,17 +3,21 @@
+ namespace App\Models;
+ 
+ use App\Enums\EmploymentType;
++use App\Models\Concerns\HasLocation;
+ use Illuminate\Database\Eloquent\Model;
+ use Illuminate\Database\Eloquent\Relations\BelongsTo;
+ 
+ class Experience extends Model
+ {
++    use HasLocation;
++
+     protected $fillable = [
+-        'position', 'company_name', 'commune_id', 'location', 'employment_type',
++        'position', 'company_name', 'city_id', 'commune_id', 'location', 'employment_type',
+         'description', 'start_date', 'end_date', 'is_current',
+     ];
+ 
+     protected $attributes = [
++        'city_id' => null,
+         'commune_id' => null,
+         'location' => null,
+         'employment_type' => null,
+@@ -49,8 +53,8 @@ public function user(): BelongsTo
+         return $this->belongsTo(User::class);
+     }
+ 
+-    public function commune(): BelongsTo
++    protected function locationColumns(): array
+     {
+-        return $this->belongsTo(Commune::class);
++        return [];
+     }
+ }
+diff --git a/app/Models/JobOffer.php b/app/Models/JobOffer.php
+index 6ccf7d0..710ff00 100644
+--- a/app/Models/JobOffer.php
++++ b/app/Models/JobOffer.php
+@@ -11,6 +11,7 @@
+ use App\Enums\WorkSchedule;
+ use Illuminate\Database\Eloquent\Builder;
+ use Illuminate\Database\Eloquent\Concerns\HasUuids;
++use App\Models\Concerns\HasLocation;
+ use Illuminate\Database\Eloquent\Model;
+ use Illuminate\Database\Eloquent\Relations\BelongsTo;
+ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+@@ -20,13 +21,13 @@
+ 
+ class JobOffer extends Model
+ {
+-    use HasUuids, SoftDeletes;
++    use HasUuids, SoftDeletes, HasLocation;
+ 
+     protected $fillable = [
+         'category_id', 'title', 'description', 'missions', 'requirements', 'special_conditions',
+         'contract_type', 'work_schedule', 'workplace_type', 'education_level', 'experience_min_years',
+         'salary_min', 'salary_max', 'salary_currency', 'salary_period', 'salary_visible',
+-        'positions_count', 'questions', 'commune_id', 'quartier_id', 'address', 'latitude', 'longitude',
++        'positions_count', 'questions', 'city_id', 'locality', 'commune_id', 'quartier_id', 'quartier_name', 'address', 'latitude', 'longitude',
+         'application_deadline',
+     ];
+ 
+@@ -48,8 +49,11 @@ class JobOffer extends Model
+         'salary_visible' => true,
+         'positions_count' => 1,
+         'questions' => null,
++        'city_id' => null,
++        'locality' => null,
+         'commune_id' => null,
+         'quartier_id' => null,
++        'quartier_name' => null,
+         'address' => null,
+         'latitude' => null,
+         'longitude' => null,
+@@ -128,11 +132,6 @@ public function category(): BelongsTo
+         return $this->belongsTo(JobCategory::class, 'category_id');
+     }
+ 
+-    public function commune(): BelongsTo
+-    {
+-        return $this->belongsTo(Commune::class);
+-    }
+-
+     public function quartier(): BelongsTo
+     {
+         return $this->belongsTo(Quartier::class);
+diff --git a/app/Models/Organization.php b/app/Models/Organization.php
+index c8174ea..e05cc0f 100644
+--- a/app/Models/Organization.php
++++ b/app/Models/Organization.php
+@@ -11,6 +11,7 @@
+ use App\Support\PhoneNumber;
+ use Illuminate\Database\Eloquent\Casts\Attribute;
+ use Illuminate\Database\Eloquent\Concerns\HasUuids;
++use App\Models\Concerns\HasLocation;
+ use Illuminate\Database\Eloquent\Model;
+ use Illuminate\Database\Eloquent\Relations\BelongsTo;
+ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+@@ -21,7 +22,7 @@
+ 
+ class Organization extends Model
+ {
+-    use HasUuids, SoftDeletes;
++    use HasUuids, SoftDeletes, HasLocation;
+ 
+     public const STATUS_ACTIVE = 'active';
+ 
+@@ -30,7 +31,7 @@ class Organization extends Model
+     protected $fillable = [
+         'type', 'name', 'legal_name', 'legal_form', 'registration_type', 'rccm', 'id_nat', 'nif',
+         'sector', 'description', 'size', 'founded_year', 'email', 'phone', 'website',
+-        'commune_id', 'quartier_id', 'quartier_name', 'address',
++        'city_id', 'locality', 'commune_id', 'quartier_id', 'quartier_name', 'address',
+     ];
+ 
+     protected $hidden = ['id'];
+@@ -51,6 +52,8 @@ class Organization extends Model
+         'email' => null,
+         'phone' => null,
+         'website' => null,
++        'city_id' => null,
++        'locality' => null,
+         'commune_id' => null,
+         'quartier_id' => null,
+         'quartier_name' => null,
+@@ -144,10 +147,6 @@ public function documents(): HasMany
+         return $this->hasMany(OrganizationDocument::class);
+     }
+ 
+-    public function commune(): BelongsTo
+-    {
+-        return $this->belongsTo(Commune::class);
+-    }
+ 
+     public function quartier(): BelongsTo
+     {
+diff --git a/app/Models/Province.php b/app/Models/Province.php
+new file mode 100644
+index 0000000..a320b9c
+--- /dev/null
++++ b/app/Models/Province.php
+@@ -0,0 +1,16 @@
++<?php
++
++namespace App\Models;
++
++use Illuminate\Database\Eloquent\Model;
++use Illuminate\Database\Eloquent\Relations\HasMany;
++
++class Province extends Model
++{
++    protected $fillable = ['name', 'slug'];
++
++    public function cities(): HasMany
++    {
++        return $this->hasMany(City::class)->orderByDesc('is_capital')->orderBy('name');
++    }
++}
+diff --git a/app/Models/UserProfile.php b/app/Models/UserProfile.php
+index 77208c9..cfb251d 100755
+--- a/app/Models/UserProfile.php
++++ b/app/Models/UserProfile.php
+@@ -4,14 +4,17 @@
+ 
+ use App\Enums\Availability;
+ use App\Enums\Visibility;
++use App\Models\Concerns\HasLocation;
+ use Illuminate\Database\Eloquent\Model;
+ use Illuminate\Database\Eloquent\Relations\BelongsTo;
+ use Illuminate\Support\Facades\Storage;
+ 
+ class UserProfile extends Model
+ {
++    use HasLocation;
++
+     protected $fillable = [
+-        'headline', 'bio', 'birth_date', 'commune_id', 'quartier_id', 'quartier_name',
++        'headline', 'bio', 'birth_date', 'city_id', 'locality', 'commune_id', 'quartier_id', 'quartier_name',
+         'availability', 'languages', 'website', 'linkedin_url', 'visibility',
+     ];
+ 
+@@ -20,6 +23,8 @@ class UserProfile extends Model
+         'bio' => null,
+         'avatar_path' => null,
+         'birth_date' => null,
++        'city_id' => null,
++        'locality' => null,
+         'commune_id' => null,
+         'quartier_id' => null,
+         'quartier_name' => null,
+@@ -51,10 +56,6 @@ public function user(): BelongsTo
+         return $this->belongsTo(User::class);
+     }
+ 
+-    public function commune(): BelongsTo
+-    {
+-        return $this->belongsTo(Commune::class);
+-    }
+ 
+     public function quartier(): BelongsTo
+     {
+diff --git a/app/Services/AI/AiService.php b/app/Services/AI/AiService.php
+index ce847a5..2c61ba4 100644
+--- a/app/Services/AI/AiService.php
++++ b/app/Services/AI/AiService.php
+@@ -19,7 +19,7 @@ class AiService
+ {
+     public function available(): bool
+     {
+-        return $this->driver() !== null;
++        return $this->drivers() !== [];
+     }
+ 
+     /**
+@@ -46,40 +46,59 @@ public function json(string $feature, ?User $user, string $system, string $promp
+ 
+     public function run(string $feature, ?User $user, string $system, string $prompt, int $maxTokens = 1500): AiResult
+     {
+-        $driver = $this->driver()
+-            ?? throw new ApiException('L’assistant n’est pas disponible pour le moment.', 'ai_unavailable', 503);
++        $drivers = $this->drivers();
++        if ($drivers === []) {
++            throw new ApiException('L’assistant n’est pas disponible pour le moment.', 'ai_unavailable', 503);
++        }
+ 
+         $this->ensureWithinLimits($user);
+ 
+-        $started = microtime(true);
+-        $log = ['user_id' => $user?->id, 'feature' => $feature, 'provider' => $driver->name()];
+-
+-        try {
+-            $result = $driver->generate($system, $prompt, $maxTokens);
+-        } catch (Throwable $e) {
+-            Log::warning('Appel IA échoué', ['feature' => $feature, 'error' => $e->getMessage()]);
+-            AiRequest::create($log + ['status' => 'failed', 'error' => mb_substr($e->getMessage(), 0, 255), 'duration_ms' => $this->elapsed($started)]);
+-
+-            throw new ApiException('L’assistant ne répond pas pour le moment. Réessayez dans un instant.', 'ai_unavailable', 503);
++        // Le principal d'abord, puis le secours s'il est configuré. Chaque essai est journalisé.
++        foreach ($drivers as $driver) {
++            $started = microtime(true);
++            $log = ['user_id' => $user?->id, 'feature' => $feature, 'provider' => $driver->name()];
++
++            try {
++                $result = $driver->generate($system, $prompt, $maxTokens);
++            } catch (Throwable $e) {
++                Log::warning('Appel IA échoué', ['feature' => $feature, 'provider' => $driver->name(), 'error' => $e->getMessage()]);
++                AiRequest::create($log + ['status' => 'failed', 'error' => mb_substr($e->getMessage(), 0, 255), 'duration_ms' => $this->elapsed($started)]);
++
++                continue;
++            }
++
++            AiRequest::create($log + [
++                'model' => $result->model,
++                'input_tokens' => $result->inputTokens,
++                'output_tokens' => $result->outputTokens,
++                'cost_micro_cents' => $this->cost($result->inputTokens, $result->outputTokens),
++                'status' => 'ok',
++                'duration_ms' => $this->elapsed($started),
++            ]);
++
++            return $result;
+         }
+ 
+-        AiRequest::create($log + [
+-            'model' => $result->model,
+-            'input_tokens' => $result->inputTokens,
+-            'output_tokens' => $result->outputTokens,
+-            'cost_micro_cents' => $this->cost($result->inputTokens, $result->outputTokens),
+-            'status' => 'ok',
+-            'duration_ms' => $this->elapsed($started),
+-        ]);
++        throw new ApiException('L’assistant ne répond pas pour le moment. Réessayez dans un instant.', 'ai_unavailable', 503);
++    }
++
++    /** @return list<AiDriver> */
++    private function drivers(): array
++    {
++        $names = array_unique(array_filter([config('ai.provider'), config('ai.fallback_provider')]));
+ 
+-        return $result;
++        return array_values(array_filter(array_map(fn (string $name) => $this->makeDriver($name), $names)));
+     }
+ 
+-    private function driver(): ?AiDriver
++    private function makeDriver(string $provider): ?AiDriver
+     {
+-        return match (config('ai.provider')) {
+-            'anthropic' => config('ai.anthropic.key') ? app(AnthropicDriver::class) : null,
+-            'openai' => config('ai.openai.key') ? app(OpenAiDriver::class) : null,
++        if (! config("ai.{$provider}.key")) {
++            return null;
++        }
++
++        return match ($provider) {
++            'anthropic' => app(AnthropicDriver::class),
++            'openai', 'gemini', 'grok' => new OpenAiDriver($provider),
+             default => null,
+         };
+     }
+diff --git a/app/Services/AI/Drivers/OpenAiDriver.php b/app/Services/AI/Drivers/OpenAiDriver.php
+index fcd8727..f98574f 100644
+--- a/app/Services/AI/Drivers/OpenAiDriver.php
++++ b/app/Services/AI/Drivers/OpenAiDriver.php
+@@ -5,26 +5,40 @@
+ use App\Services\AI\AiResult;
+ use Illuminate\Support\Facades\Http;
+ 
+-/** Toute API compatible « chat completions » (OpenAI, Mistral, Groq…). */
++/**
++ * Toute API compatible « chat completions » : OpenAI, Google Gemini (AI Studio),
++ * xAI Grok, Mistral, Groq… Chaque fournisseur a sa section dans config/ai.php.
++ */
+ class OpenAiDriver implements AiDriver
+ {
++    public function __construct(private readonly string $provider = 'openai') {}
++
+     public function name(): string
+     {
+-        return 'openai';
++        return $this->provider;
+     }
+ 
+     public function generate(string $system, string $prompt, int $maxTokens): AiResult
+     {
+-        $response = Http::withToken((string) config('ai.openai.key'))
++        $config = (array) config("ai.{$this->provider}");
++
++        $payload = [
++            'model' => $config['model'] ?? null,
++            // Les modèles « qui réfléchissent » consomment une partie du budget avant de répondre.
++            'max_tokens' => $maxTokens + (int) ($config['extra_tokens'] ?? 0),
++            'messages' => [
++                ['role' => 'system', 'content' => $system],
++                ['role' => 'user', 'content' => $prompt],
++            ],
++        ];
++
++        if (! empty($config['reasoning_effort'])) {
++            $payload['reasoning_effort'] = $config['reasoning_effort'];
++        }
++
++        $response = Http::withToken((string) ($config['key'] ?? ''))
+             ->timeout((int) config('ai.timeout'))
+-            ->post((string) config('ai.openai.url'), [
+-                'model' => config('ai.openai.model'),
+-                'max_tokens' => $maxTokens,
+-                'messages' => [
+-                    ['role' => 'system', 'content' => $system],
+-                    ['role' => 'user', 'content' => $prompt],
+-                ],
+-            ])
++            ->post((string) $config['url'], $payload)
+             ->throw()
+             ->json();
+ 
+@@ -32,7 +46,7 @@ public function generate(string $system, string $prompt, int $maxTokens): AiResu
+             (string) ($response['choices'][0]['message']['content'] ?? ''),
+             (int) ($response['usage']['prompt_tokens'] ?? 0),
+             (int) ($response['usage']['completion_tokens'] ?? 0),
+-            $response['model'] ?? null,
++            $response['model'] ?? ($config['model'] ?? null),
+         );
+     }
+ }
+diff --git a/app/Services/Matching/MatchingService.php b/app/Services/Matching/MatchingService.php
+index da0053f..3e655b9 100644
+--- a/app/Services/Matching/MatchingService.php
++++ b/app/Services/Matching/MatchingService.php
+@@ -7,6 +7,7 @@
+ use App\Enums\WorkplaceType;
+ use App\Models\JobOffer;
+ use App\Models\User;
++use App\Models\UserProfile;
+ use Illuminate\Support\Str;
+ 
+ /**
+@@ -125,7 +126,7 @@ private function distance(User $candidate, JobOffer $job, bool $withTravelTime):
+ 
+         $profile = $candidate->profile;
+         if ($profile?->latitude === null || $job->latitude === null) {
+-            return null;
++            return $this->areaProximity($profile, $job);
+         }
+ 
+         $km = $this->kilometres((float) $profile->latitude, (float) $profile->longitude, (float) $job->latitude, (float) $job->longitude);
+@@ -145,6 +146,29 @@ private function distance(User $candidate, JobOffer $job, bool $withTravelTime):
+         return $this->criterion('distance', 'Distance', $ratio, $detail);
+     }
+ 
++    /**
++     * Sans positions précises : proximité par commune et par ville du référentiel.
++     * Critère inconnu (non compté) si l'une des deux localisations manque.
++     */
++    private function areaProximity(?UserProfile $profile, JobOffer $job): ?array
++    {
++        if ($profile?->city_id === null || $job->city_id === null) {
++            return null;
++        }
++
++        $jobCity = $job->relationLoaded('city') ? $job->city?->name : null;
++
++        if ((int) $profile->city_id !== (int) $job->city_id) {
++            return $this->criterion('distance', 'Distance', 0, $jobCity ? "Le poste est à {$jobCity}, une autre ville que la vôtre." : 'Le poste est dans une autre ville que la vôtre.');
++        }
++
++        if ($profile->commune_id !== null && (int) $profile->commune_id === (int) $job->commune_id) {
++            return $this->criterion('distance', 'Distance', 1, 'Même commune (position précise non renseignée).');
++        }
++
++        return $this->criterion('distance', 'Distance', 0.6, ($jobCity ? "Même ville ({$jobCity})" : 'Même ville').', commune différente ou non précisée.');
++    }
++
+     private function availability(User $candidate): ?array
+     {
+         $availability = $candidate->profile?->availability;
+diff --git a/app/Services/Profile/ProfileLoader.php b/app/Services/Profile/ProfileLoader.php
+index 49ccd29..b689d21 100755
+--- a/app/Services/Profile/ProfileLoader.php
++++ b/app/Services/Profile/ProfileLoader.php
+@@ -12,10 +12,10 @@ public static function load(User $user): User
+         $user->profileOrCreate();
+ 
+         return $user->load([
+-            'profile.commune',
++            'profile.city', 'profile.commune',
+             'profile.quartier',
+             'skills',
+-            'experiences.commune',
++            'experiences.city', 'experiences.commune',
+             'educations',
+         ]);
+     }
+diff --git a/config/ai.php b/config/ai.php
+index e6399bd..28ee70c 100644
+--- a/config/ai.php
++++ b/config/ai.php
+@@ -6,9 +6,12 @@
+  * Sans clé, les fonctions IA sont simplement indisponibles ; le reste de la plateforme fonctionne.
+  */
+ return [
+-    // none | anthropic | openai (tout service compatible avec l'API OpenAI : OpenAI, Mistral, Groq…)
++    // none | anthropic | openai | gemini | grok
+     'provider' => env('AI_PROVIDER', 'none'),
+ 
++    // Fournisseur de secours, essayé si le principal échoue (quota gratuit épuisé, panne…). Vide = aucun.
++    'fallback_provider' => env('AI_FALLBACK_PROVIDER'),
++
+     'anthropic' => [
+         'key' => env('ANTHROPIC_API_KEY'),
+         'model' => env('ANTHROPIC_MODEL', 'claude-haiku-4-5'),
+@@ -21,6 +24,26 @@
+         'url' => env('OPENAI_URL', 'https://api.openai.com/v1/chat/completions'),
+     ],
+ 
++    // Google AI Studio (Gemini), via son point d'accès compatible OpenAI.
++    // Offre gratuite : Google peut utiliser les données envoyées pour améliorer ses produits.
++    // Ne l'utiliser qu'avec des données fictives tant que le compte n'est pas payant.
++    'gemini' => [
++        'key' => env('GEMINI_API_KEY'),
++        'model' => env('GEMINI_MODEL', 'gemini-flash-latest'),
++        'url' => env('GEMINI_URL', 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions'),
++        'reasoning_effort' => env('GEMINI_REASONING_EFFORT', 'low'),
++        'extra_tokens' => (int) env('GEMINI_EXTRA_TOKENS', 1024),
++    ],
++
++    // xAI (Grok), compatible OpenAI.
++    'grok' => [
++        'key' => env('XAI_API_KEY'),
++        'model' => env('XAI_MODEL', 'grok-4.7'),
++        'url' => env('XAI_URL', 'https://api.x.ai/v1/chat/completions'),
++        'reasoning_effort' => env('XAI_REASONING_EFFORT'),
++        'extra_tokens' => (int) env('XAI_EXTRA_TOKENS', 0),
++    ],
++
+     'timeout' => (int) env('AI_TIMEOUT', 45),
+ 
+     // Plafond de dépenses mensuel, en centimes de dollar (2 000 = 20 USD). 0 = pas de plafond.
+diff --git a/database/data/kinshasa_quartiers.php b/database/data/kinshasa_quartiers.php
+new file mode 100644
+index 0000000..3e7f8a6
+--- /dev/null
++++ b/database/data/kinshasa_quartiers.php
+@@ -0,0 +1,423 @@
++<?php
++
++/*
++ * Quartiers administratifs de la ville de Kinshasa, par commune.
++ * Source : Hôtel de Ville de Kinshasa, « Relevé des quartiers administratifs
++ * de la Ville de Kinshasa par commune » (19 juin 2024), 24 communes, 365 quartiers.
++ */
++
++return [
++    'Bandalungwa' => [
++        'Adoula',
++        'Bisengo',
++        'Camp Kokolo',
++        'Kasa-Vubu',
++        'Lingwala',
++        'Lubudi',
++        'Lumumba',
++        'Makelele',
++    ],
++    'Barumbu' => [
++        'Bitshaku-Tshaku',
++        'Funa I',
++        'Funa II',
++        'Kapinga Bapu',
++        'Kasai',
++        'Libulu',
++        'Mozindo',
++        'Ndolo',
++        'Tshimanga',
++    ],
++    'Bumbu' => [
++        'Dibaya',
++        'Kasai',
++        'Kwango',
++        'Lieutenant Mbaki',
++        'Lokoro',
++        'Lukenie',
++        'Maindombe',
++        'Mbandaka',
++        'Matadi',
++        'Mfimi',
++        'Mongala',
++        'Ntomba',
++        'Ubangi',
++    ],
++    'Gombe' => [
++        'Batetela',
++        'Cliniques',
++        'Commerce',
++        'Croix Rouge',
++        'Fleuve',
++        'Gare',
++        'Golf',
++        'Haut Commandement',
++        'Lemera',
++        'Révolution',
++    ],
++    'Kalamu' => [
++        'Immocongo',
++        'Kauka I',
++        'Kauka II',
++        'Kauka III',
++        'Kimbangu I',
++        'Kimbangu II',
++        'Kimbangu III',
++        'Matongé I',
++        'Matongé II',
++        'Matongé III',
++        'Pinzi',
++        'Yolo Nord I',
++        'Yolo Nord II',
++        'Yolo Nord III',
++        'Yolo Sud I',
++        'Yolo Sud II',
++        'Yolo Sud III',
++        'Yolo Sud IV',
++    ],
++    'Kasa-Vubu' => [
++        'Anciens Combattants',
++        'Assossa',
++        'Katanga',
++        'Lodja',
++        'Lubumbashi',
++        'O.N.L',
++        'Salongo',
++    ],
++    'Kimbanseke' => [
++        'Bahumbu',
++        'Bamboma',
++        'Batumona',
++        'Bikuku',
++        'Biyela',
++        'Boma',
++        'Disasi',
++        '17 Mai',
++        'Esanga',
++        'Kabila',
++        'Kakudji',
++        'Kamba Mulumba',
++        'Kamboko',
++        'Kasa-Vubu',
++        'Kayolo',
++        'Kikimi',
++        'Kimbunda',
++        'Kisangani',
++        'Kisantu',
++        'Kutu',
++        'Luebo',
++        'Mabinda',
++        'Malonda',
++        'Mangana',
++        'Maviokele',
++        'Mayengele',
++        'Mbemba Fundu',
++        'Mbuala',
++        'Mfumu Nketo',
++        'Mikondo',
++        'Mokali',
++        'Mulie',
++        'Munkonka',
++        'Ngamazita',
++        'Ngamayama',
++        'Ngampani',
++        'Ngandu',
++        'Ngiesi',
++        'Nsanga',
++        'Nsumabua',
++        'Pandanzila',
++        'Pierre Fokom',
++        'Révolution',
++        'Sakombi',
++        'Salongo',
++        'Way-Way',
++    ],
++    'Kinshasa' => [
++        'Aketi',
++        'Boyoma',
++        'Djalo',
++        'Madimba',
++        'Mongala',
++        'Ngbaka',
++        'Pende',
++    ],
++    'Kintambo' => [
++        'Itimbiri',
++        'Kilimani',
++        'Lisala',
++        'Lubudi Luka',
++        'Lubudi Nganda',
++        'Salongo',
++        'Tshinkela',
++        'Wenze',
++    ],
++    'Kisenso' => [
++        '17 Mai',
++        'Amba',
++        'Bikanga',
++        'Dingi-Dingi',
++        'Kabila',
++        'Kitomesa',
++        'Gare',
++        'Kumbu',
++        'Libération',
++        'Mbuku',
++        'Mission',
++        'Mujinga',
++        'Ngomba',
++        'Nsola',
++        'Paix',
++        'Regideso',
++        'Révolution',
++    ],
++    'Lemba' => [
++        'Camp Bumba',
++        'Camp Kabila',
++        'Commercial',
++        'Echangeur',
++        'Ecole',
++        'Foire',
++        'Gombele',
++        'Kemi',
++        'Kimpwanza',
++        'Luvulu',
++        'Mandrandele',
++        'Masano',
++        'Mbanza Lemba',
++        'Molo',
++        'Salongo',
++    ],
++    'Limete' => [
++        'Agricole',
++        'Général Masiala',
++        'Industriel',
++        'Kingabwa',
++        'Mateba',
++        'Mayulu',
++        'Mbamu',
++        'Mfumu Mvula',
++        'Mombele',
++        'Mososo',
++        'Ndanu',
++        'Nzadi',
++        'Résidentiel',
++        'Salongo',
++    ],
++    'Lingwala' => [
++        '30 Juin',
++        'Camp Lufungula',
++        'C.N.E.C.I',
++        'La Voix du Peuple',
++        'Lokole',
++        'Ngunda Lokombe',
++        'Pakadjuma',
++        'Singa Mopepe',
++        'Wenze',
++    ],
++    'Makala' => [
++        'Bahumbu',
++        'Bagata',
++        'Bolima',
++        'Kabila',
++        'Kisantu',
++        'Kwango',
++        'Lemba Village',
++        'Mabulu I',
++        'Mabulu II',
++        'Mawanga',
++        'Malala',
++        'M\'fidi',
++        'Mikasi',
++        'Salongo',
++        'Selo',
++        'Tampa',
++        'Uéle',
++        'Wamba',
++    ],
++    'Maluku' => [
++        'Bu',
++        'Dumi',
++        'Kikimi',
++        'Kimpoko',
++        'Kingakati',
++        'Kingunu',
++        'Kinzono',
++        'Maluku',
++        'Maindombe',
++        'Mangengenge',
++        'Mbankana',
++        'Menkao',
++        'Monaco',
++        'Mongata',
++        'Mwe',
++        'Ngana',
++        'Nguma',
++        'Yosso',
++        'You',
++    ],
++    'Masina' => [
++        'Abattoir',
++        'Boba',
++        'Congo',
++        'Efoloko',
++        'Imbali',
++        'Kasai',
++        'Kimbangu',
++        'Kivu',
++        'Lokari',
++        'Lubambu',
++        'Mafuta Kizola',
++        'Mandiangu',
++        'Mapela',
++        'Matadi',
++        'Mfumu Nsuka',
++        'Nzuzi wa Mbombo',
++        'Pelende',
++        'Sans Fil',
++        'Télévision',
++        'Tshangu',
++        'Tshuenge',
++    ],
++    'Matete' => [
++        'Dondo',
++        'Loeka',
++        'Lubefu',
++        'Lumumba',
++        'Lukunga',
++        'Lunionzo',
++        'Malemba',
++        'Maziba',
++        'Mbom\'Ipoku',
++        'Sankuru',
++        'Sumbuka',
++        'Totaka',
++        'Vivi',
++    ],
++    'Mont-Ngafula' => [
++        'CPA Mushie',
++        'Kimbondo',
++        'Kimbuala',
++        'Kimwenza',
++        'Kindele',
++        'Lutendele',
++        'Mama Mobutu',
++        'Mama Yemo',
++        'Masanga Mbila',
++        'Masumu',
++        'Matadi Kibala',
++        'Matadi Mayo',
++        'Mazamba',
++        'Mbuki',
++        'Mitendi',
++        'Musangu',
++        'Ndjili Kilambu',
++        'Ngansele',
++        'Plateau',
++        'Vunda Manenga',
++    ],
++    'N\'Djili' => [
++        'Bandundu (Q12)',
++        'Bilombe (Q2)',
++        'Equateur (Q3)',
++        'Goma (Q10)',
++        'Inga (Q13)',
++        'Kasai (Q6)',
++        'Katanga (Q4)',
++        'Kivu (Q5)',
++        'Makasi (Q1)',
++        'Mongala (Q9)',
++        'Oriental (Q7)',
++        'Ubangi (Q8)',
++        'Tshuapa (Q11)',
++    ],
++    'N\'Sele' => [
++        'Badara',
++        'Bahumbu I',
++        'Bahumbu II',
++        'Bibwa I',
++        'Bibwa II',
++        'Buma',
++        'Dingi-Dingi',
++        'Kikimi',
++        'Domaine',
++        'Kindobo',
++        'Maba',
++        'Mangenge',
++        'Mibu',
++        'Mikala I',
++        'Mikala II',
++        'Mikondo',
++        'Mikonga I',
++        'Mikonga II',
++        'Mobanse',
++        'Mpasa I',
++        'Mpasa II',
++        'Munke',
++        'Ngampama',
++        'Ngina',
++        'Pêcheurs',
++        'Sicotra',
++        'Talangai',
++    ],
++    'Ngaba' => [
++        'Baoba',
++        'Bulambemba',
++        'Luyi',
++        'Mateba',
++        'Mukulwa',
++        'Mpila',
++    ],
++    'Ngaliema' => [
++        'Anciens Combattants',
++        'Bangu',
++        'Basoko',
++        'Binza Pigeon',
++        'Bumba',
++        'Congo',
++        'Djelo Binza',
++        'Joli Parc',
++        'Kimpe',
++        'Kinkenda',
++        'Kinsuka Pêcheurs',
++        'Lonzo',
++        'Lubudi',
++        'Lukunga',
++        'Mama Yemo',
++        'Manenga',
++        'Mfinda',
++        'Munganga',
++        'Musey',
++        'Ngomba Kikusa',
++        'Punda',
++    ],
++    'Ngiri-Ngiri' => [
++        'Assossa',
++        'Diangenda',
++        'Diomi',
++        'Elengesa',
++        'Khartoum',
++        '24 Novembre',
++        'Peti-Peti',
++        'Saïo',
++    ],
++    'Selembao' => [
++        'Badiadingi',
++        'Cité verte',
++        'Inga',
++        'Herady',
++        'Kalunga',
++        'Konde',
++        'Libération',
++        'Lubudi',
++        'Madiata',
++        'Mbala',
++        'Molende',
++        'Muana Tunu',
++        'Ndobe',
++        'Ngafani',
++        'Nkingu',
++        'Nkombe',
++        'Nkulu',
++        'Pululu Mbambu',
++    ],
++];
+diff --git a/database/data/rdc_geographie.php b/database/data/rdc_geographie.php
+new file mode 100644
+index 0000000..48d01de
+--- /dev/null
++++ b/database/data/rdc_geographie.php
+@@ -0,0 +1,115 @@
++<?php
++
++/*
++ * Référentiel géographique de la RDC : 26 provinces, 33 villes (entités administratives)
++ * et 7 cités en cours de transformation en villes, avec leurs communes.
++ *
++ * Sources : Constitution (art. 2) pour les provinces ; lois électorales (annexes CENI)
++ * et Wikipédia « Cities / Communes of the Democratic Republic of the Congo » pour les villes,
++ * leurs communes et les coordonnées des centres-villes.
++ * Kinshasa : communes regroupées par district (Funa, Lukunga, Mont-Amba, Tshangu).
++ *
++ * Format : province => [ville => [kind, capitale?, lat, lng, communes]]
++ * Les communes de Kinshasa sont indexées par district.
++ */
++
++return [
++    'Kinshasa' => [
++        'Kinshasa' => ['ville', true, -4.3233, 15.3081, [
++            'Funa' => ['Bandalungwa', 'Bumbu', 'Kalamu', 'Kasa-Vubu', 'Makala', 'Ngiri-Ngiri', 'Selembao'],
++            'Lukunga' => ['Barumbu', 'Gombe', 'Kinshasa', 'Kintambo', 'Lingwala', 'Mont-Ngafula', 'Ngaliema'],
++            'Mont-Amba' => ['Kisenso', 'Lemba', 'Limete', 'Matete', 'Ngaba'],
++            'Tshangu' => ['Kimbanseke', 'Maluku', 'Masina', "N'Djili", "N'Sele"],
++        ]],
++    ],
++    'Bas-Uele' => [
++        'Buta' => ['ville', true, 2.82, 24.74, ['Babade', 'Dobea', 'Finant', 'Tepatondele']],
++    ],
++    'Équateur' => [
++        'Mbandaka' => ['ville', true, 0.0486, 18.2603, ['Mbandaka', 'Wangata']],
++    ],
++    'Haut-Katanga' => [
++        'Lubumbashi' => ['ville', true, -11.6697, 27.4581, ['Annexe', 'Kamalondo', 'Kampemba', 'Katuba', 'Kenya', 'Lubumbashi', 'Ruashi']],
++        'Likasi' => ['ville', false, -10.9833, 26.7333, ['Kikula', 'Likasi', 'Panda', 'Shituru']],
++        'Kasumbalesa' => ['cite', false, -12.2564, 27.8028, []],
++    ],
++    'Haut-Lomami' => [
++        'Kamina' => ['ville', true, -8.7351, 24.998, ['Dimayi', 'Kamina', 'Sobongo']],
++    ],
++    'Haut-Uele' => [
++        'Isiro' => ['ville', true, 2.7833, 27.6167, ['Kupa', 'Mambaya', 'Mendambo']],
++    ],
++    'Ituri' => [
++        'Bunia' => ['ville', true, 1.5604, 30.24, ['Mbunya', 'Nyakasanza', 'Shari']],
++    ],
++    'Kasaï' => [
++        'Tshikapa' => ['ville', true, -6.4167, 20.8, ['Dibumba I', 'Dibumba II', 'Kanzala', 'Mabondo', 'Mbumba']],
++    ],
++    'Kasaï-Central' => [
++        'Kananga' => ['ville', true, -5.897, 22.4488, ['Kananga', 'Katoka', 'Lukonga', 'Ndesha', 'Nganza']],
++        'Tshimbulu' => ['cite', false, -6.48, 22.85, []],
++    ],
++    'Kasaï-Oriental' => [
++        'Mbuji-Mayi' => ['ville', true, -6.1209, 23.5967, ['Bipemba', 'Dibindi', 'Diulu', 'Kanshi', 'Muya']],
++    ],
++    'Kongo-Central' => [
++        'Matadi' => ['ville', true, -5.8167, 13.4833, ['Matadi', 'Mvuzi', 'Nzanza']],
++        'Boma' => ['ville', false, -5.85, 13.05, ['Kabondo', 'Kalamu', 'Nzadi']],
++    ],
++    'Kwango' => [
++        'Kenge' => ['ville', true, -4.8056, 17.0417, ['Cinq Mai', 'Laurent-Désiré Kabila', 'Manonga', 'Masikita', 'Mavula']],
++    ],
++    'Kwilu' => [
++        'Bandundu' => ['ville', true, -3.31, 17.38, ['Basoko', 'Disasi', 'Mayoyo']],
++        'Kikwit' => ['ville', false, -5.0333, 18.8167, ['Kazamba', 'Lukemi', 'Lukolela', 'Nzinda']],
++    ],
++    'Lomami' => [
++        'Kabinda' => ['ville', true, -6.1296, 24.48, ['Kabondo', 'Kabuelabuela', 'Kajiba', 'Mudingayi']],
++        'Mwene-Ditu' => ['ville', false, -7.0, 23.45, ['Bondoyi', 'Musadi', 'Mwene-Ditu']],
++    ],
++    'Lualaba' => [
++        'Kolwezi' => ['ville', true, -10.7167, 25.4667, ['Dilala', 'Manika']],
++        'Kasaji' => ['cite', false, -10.3667, 23.45, []],
++    ],
++    'Mai-Ndombe' => [
++        'Inongo' => ['ville', true, -1.94, 18.28, ['Bonse', 'Mpolo', 'Mpongonzoli']],
++    ],
++    'Maniema' => [
++        'Kindu' => ['ville', true, -2.95, 25.9167, ['Alunguli', 'Kasuku', 'Mikelenge']],
++    ],
++    'Mongala' => [
++        'Lisala' => ['ville', true, 2.14, 21.51, ['Bolikango', 'Mongala']],
++    ],
++    'Nord-Kivu' => [
++        'Goma' => ['ville', true, -1.6794, 29.2336, ['Goma', 'Karisimbi']],
++        'Beni' => ['ville', false, 0.5, 29.4667, ['Beu', 'Bungulu', 'Mulekera', 'Ruwenzori']],
++        'Butembo' => ['ville', false, 0.1251, 29.299, ['Bulengera', 'Kimemi', 'Mususa', 'Vulamba']],
++        'Oicha' => ['cite', false, 0.6975, 29.5197, []],
++    ],
++    'Nord-Ubangi' => [
++        'Gbadolite' => ['ville', true, 4.275, 21.0, ['Gbadolite', 'Molegbe', 'Nganza']],
++    ],
++    'Sankuru' => [
++        'Lusambo' => ['ville', true, -4.9696, 23.43, ['Kabondo', 'Lupembe', 'Lusambo', 'Tusuanganyi']],
++        'Lumumbaville' => ['ville', false, -4.0748, 24.5515, ['Ewango', 'Wembo-Nyama']],
++    ],
++    'Sud-Kivu' => [
++        'Bukavu' => ['ville', true, -2.5, 28.8667, ['Bagira', 'Ibanda', 'Kadutu']],
++        'Uvira' => ['cite', false, -3.4044, 29.1379, []],
++        'Baraka' => ['cite', false, -4.1041, 29.094, []],
++        'Kamituga' => ['cite', false, -3.06, 28.18, []],
++    ],
++    'Sud-Ubangi' => [
++        'Gemena' => ['ville', true, 3.25, 19.7667, ['Gbazubu', 'Labo', 'Lac-Ntumba', 'Mont Gila']],
++        'Zongo' => ['ville', false, 4.35, 18.6, ['Nzulu', 'Wango']],
++    ],
++    'Tanganyika' => [
++        'Kalemie' => ['ville', true, -5.9147, 29.1939, ['Kalemie', 'Lac', 'Lukuga']],
++    ],
++    'Tshopo' => [
++        'Kisangani' => ['ville', true, 0.5153, 25.1911, ['Kabondo', 'Kisangani', 'Lubunga', 'Makiso', 'Mangobo', 'Tshopo']],
++    ],
++    'Tshuapa' => [
++        'Boende' => ['ville', true, -0.2196, 20.86, ['Boende', 'Tshuapa']],
++    ],
++];
+diff --git a/database/migrations/2026_12_03_160000_create_geo_tables.php b/database/migrations/2026_12_03_160000_create_geo_tables.php
+index c8d7882..83bdf5c 100755
+--- a/database/migrations/2026_12_03_160000_create_geo_tables.php
++++ b/database/migrations/2026_12_03_160000_create_geo_tables.php
+@@ -5,23 +5,48 @@
+ use Illuminate\Support\Facades\Schema;
+ 
+ /**
+- * Référentiel géographique de Kinshasa (Module H) :
+- * communes et quartiers, utilisés pour la recherche, l'affichage
+- * et la saisie manuelle lorsque le GPS est indisponible.
++ * Référentiel géographique de la RDC (Module H) :
++ * provinces → villes → communes → quartiers.
++ *
++ * Les villes au sens administratif (et les cités en cours de transformation
++ * en villes) sont listées ; une localité absente du référentiel peut être
++ * saisie librement sur les fiches (colonne « locality »).
+  */
+ return new class extends Migration
+ {
+     public function up(): void
+     {
+-        Schema::create('communes', function (Blueprint $table) {
++        Schema::create('provinces', function (Blueprint $table) {
++            $table->id();
++            $table->string('name', 100);
++            $table->string('slug', 100)->unique();
++            $table->timestamps();
++        });
++
++        Schema::create('cities', function (Blueprint $table) {
+             $table->id();
++            $table->foreignId('province_id')->constrained()->cascadeOnDelete();
+             $table->string('name', 100);
+             $table->string('slug', 100)->unique();
+-            $table->string('city', 100)->default('Kinshasa');
++            // ville (entité administrative) ou cite (en cours de transformation / localité ajoutée).
++            $table->string('kind', 20)->default('ville');
++            $table->boolean('is_capital')->default(false);
++            $table->decimal('latitude', 10, 7)->nullable();
++            $table->decimal('longitude', 10, 7)->nullable();
++            $table->timestamps();
++        });
++
++        Schema::create('communes', function (Blueprint $table) {
++            $table->id();
++            $table->foreignId('city_id')->constrained()->cascadeOnDelete();
++            $table->string('name', 100);
++            $table->string('slug', 100);
+             $table->string('district', 50)->nullable();
+             $table->decimal('latitude', 10, 7)->nullable();
+             $table->decimal('longitude', 10, 7)->nullable();
+             $table->timestamps();
++
++            $table->unique(['city_id', 'slug']);
+         });
+ 
+         Schema::create('quartiers', function (Blueprint $table) {
+@@ -41,5 +66,7 @@ public function down(): void
+     {
+         Schema::dropIfExists('quartiers');
+         Schema::dropIfExists('communes');
++        Schema::dropIfExists('cities');
++        Schema::dropIfExists('provinces');
+     }
+ };
+diff --git a/database/migrations/2026_12_04_100200_create_user_profiles_table.php b/database/migrations/2026_12_04_100200_create_user_profiles_table.php
+index d65e452..b9ab53f 100755
+--- a/database/migrations/2026_12_04_100200_create_user_profiles_table.php
++++ b/database/migrations/2026_12_04_100200_create_user_profiles_table.php
+@@ -21,6 +21,8 @@ public function up(): void
+             $table->date('birth_date')->nullable();
+ 
+             // Localisation (Module H) : commune/quartier, ou saisie manuelle si le quartier n'est pas listé.
++            $table->foreignId('city_id')->nullable()->constrained()->nullOnDelete();
++            $table->string('locality', 150)->nullable();
+             $table->foreignId('commune_id')->nullable()->constrained()->nullOnDelete();
+             $table->foreignId('quartier_id')->nullable()->constrained()->nullOnDelete();
+             $table->string('quartier_name', 150)->nullable();
+@@ -61,6 +63,7 @@ public function up(): void
+             $table->foreignId('user_id')->constrained()->cascadeOnDelete();
+             $table->string('position', 150);
+             $table->string('company_name', 150);
++            $table->foreignId('city_id')->nullable()->constrained()->nullOnDelete();
+             $table->foreignId('commune_id')->nullable()->constrained()->nullOnDelete();
+             $table->string('location', 150)->nullable();
+             $table->string('employment_type', 30)->nullable();
+diff --git a/database/migrations/2026_12_04_150000_create_organizations_tables.php b/database/migrations/2026_12_04_150000_create_organizations_tables.php
+index d3d64aa..e68ca8a 100644
+--- a/database/migrations/2026_12_04_150000_create_organizations_tables.php
++++ b/database/migrations/2026_12_04_150000_create_organizations_tables.php
+@@ -37,6 +37,8 @@ public function up(): void
+             $table->string('phone', 20)->nullable();
+             $table->string('website')->nullable();
+ 
++            $table->foreignId('city_id')->nullable()->constrained()->nullOnDelete();
++            $table->string('locality', 150)->nullable();
+             $table->foreignId('commune_id')->nullable()->constrained()->nullOnDelete();
+             $table->foreignId('quartier_id')->nullable()->constrained()->nullOnDelete();
+             $table->string('quartier_name', 150)->nullable();
+diff --git a/database/migrations/2026_12_04_170000_create_job_offers_tables.php b/database/migrations/2026_12_04_170000_create_job_offers_tables.php
+index 63049f6..ac354dd 100644
+--- a/database/migrations/2026_12_04_170000_create_job_offers_tables.php
++++ b/database/migrations/2026_12_04_170000_create_job_offers_tables.php
+@@ -49,8 +49,11 @@ public function up(): void
+             $table->unsignedSmallInteger('positions_count')->default(1);
+             $table->json('questions')->nullable();
+ 
++            $table->foreignId('city_id')->nullable()->constrained()->nullOnDelete();
++            $table->string('locality', 150)->nullable();
+             $table->foreignId('commune_id')->nullable()->constrained()->nullOnDelete();
+             $table->foreignId('quartier_id')->nullable()->constrained()->nullOnDelete();
++            $table->string('quartier_name', 150)->nullable();
+             $table->string('address', 255)->nullable();
+             $table->decimal('latitude', 10, 7)->nullable();
+             $table->decimal('longitude', 10, 7)->nullable();
+diff --git a/database/seeders/DatabaseSeeder.php b/database/seeders/DatabaseSeeder.php
+index b2c471d..035793c 100755
+--- a/database/seeders/DatabaseSeeder.php
++++ b/database/seeders/DatabaseSeeder.php
+@@ -12,7 +12,8 @@ public function run(): void
+     {
+         $this->call([
+             RolesAndPermissionsSeeder::class,
+-            KinshasaCommunesSeeder::class,
++            GeographySeeder::class,
++            KinshasaQuartiersSeeder::class,
+             JobCategorySeeder::class,
+         ]);
+ 
+diff --git a/database/seeders/GeographySeeder.php b/database/seeders/GeographySeeder.php
+new file mode 100644
+index 0000000..ff986ff
+--- /dev/null
++++ b/database/seeders/GeographySeeder.php
+@@ -0,0 +1,48 @@
++<?php
++
++namespace Database\Seeders;
++
++use App\Models\City;
++use App\Models\Commune;
++use App\Models\Province;
++use Illuminate\Database\Seeder;
++use Illuminate\Support\Str;
++
++/**
++ * Provinces, villes et communes de la RDC (database/data/rdc_geographie.php).
++ * Les quartiers de Kinshasa sont chargés par KinshasaQuartiersSeeder.
++ * Idempotent : n'efface jamais les ajouts faits depuis l'administration.
++ */
++class GeographySeeder extends Seeder
++{
++    public function run(): void
++    {
++        $data = require database_path('data/rdc_geographie.php');
++
++        foreach ($data as $provinceName => $cities) {
++            $province = Province::updateOrCreate(['slug' => Str::slug($provinceName)], ['name' => $provinceName]);
++
++            foreach ($cities as $cityName => [$kind, $isCapital, $latitude, $longitude, $communes]) {
++                $city = City::updateOrCreate(['slug' => Str::slug($cityName)], [
++                    'province_id' => $province->id,
++                    'name' => $cityName,
++                    'kind' => $kind,
++                    'is_capital' => $isCapital,
++                    'latitude' => $latitude,
++                    'longitude' => $longitude,
++                ]);
++
++                $byDistrict = array_is_list($communes) ? [null => $communes] : $communes;
++
++                foreach ($byDistrict as $district => $names) {
++                    foreach ($names as $name) {
++                        Commune::updateOrCreate(
++                            ['city_id' => $city->id, 'slug' => Str::slug($name)],
++                            ['name' => $name, 'district' => $district === '' ? null : $district],
++                        );
++                    }
++                }
++            }
++        }
++    }
++}
+diff --git a/database/seeders/KinshasaCommunesSeeder.php b/database/seeders/KinshasaCommunesSeeder.php
+deleted file mode 100755
+index d1c18c5..0000000
+--- a/database/seeders/KinshasaCommunesSeeder.php
++++ /dev/null
+@@ -1,34 +0,0 @@
+-<?php
+-
+-namespace Database\Seeders;
+-
+-use App\Models\Commune;
+-use Illuminate\Database\Seeder;
+-use Illuminate\Support\Str;
+-
+-/**
+- * Les 24 communes de Kinshasa, regroupées par district.
+- * Coordonnées et quartiers : à compléter à partir d'une source officielle
+- * (voir docs/PROJECT_CONTEXT.md §5.3). Idempotent.
+- */
+-class KinshasaCommunesSeeder extends Seeder
+-{
+-    private const COMMUNES = [
+-        'Funa' => ['Bandalungwa', 'Bumbu', 'Kalamu', 'Kasa-Vubu', 'Makala', 'Ngiri-Ngiri', 'Selembao'],
+-        'Lukunga' => ['Barumbu', 'Gombe', 'Kinshasa', 'Kintambo', 'Lingwala', 'Mont-Ngafula', 'Ngaliema'],
+-        'Mont-Amba' => ['Kisenso', 'Lemba', 'Limete', 'Matete', 'Ngaba'],
+-        'Tshangu' => ['Kimbanseke', 'Maluku', 'Masina', 'Ndjili', 'Nsele'],
+-    ];
+-
+-    public function run(): void
+-    {
+-        foreach (self::COMMUNES as $district => $communes) {
+-            foreach ($communes as $name) {
+-                Commune::updateOrCreate(
+-                    ['slug' => Str::slug($name)],
+-                    ['name' => $name, 'city' => 'Kinshasa', 'district' => $district],
+-                );
+-            }
+-        }
+-    }
+-}
+diff --git a/database/seeders/KinshasaQuartiersSeeder.php b/database/seeders/KinshasaQuartiersSeeder.php
+new file mode 100644
+index 0000000..894cf15
+--- /dev/null
++++ b/database/seeders/KinshasaQuartiersSeeder.php
+@@ -0,0 +1,31 @@
++<?php
++
++namespace Database\Seeders;
++
++use App\Models\City;
++use App\Models\Commune;
++use App\Models\Quartier;
++use Illuminate\Database\Seeder;
++use Illuminate\Support\Str;
++use RuntimeException;
++
++/**
++ * Les 365 quartiers administratifs de Kinshasa (Hôtel de Ville, 19 juin 2024).
++ */
++class KinshasaQuartiersSeeder extends Seeder
++{
++    public function run(): void
++    {
++        $kinshasa = City::where('slug', 'kinshasa')->firstOrFail();
++        $data = require database_path('data/kinshasa_quartiers.php');
++
++        foreach ($data as $communeName => $quartiers) {
++            $commune = Commune::where('city_id', $kinshasa->id)->where('slug', Str::slug($communeName))->first()
++                ?? throw new RuntimeException("Commune inconnue : {$communeName}");
++
++            foreach ($quartiers as $name) {
++                Quartier::updateOrCreate(['commune_id' => $commune->id, 'slug' => Str::slug($name)], ['name' => $name]);
++            }
++        }
++    }
++}
+diff --git a/routes/api.php b/routes/api.php
+index f92c84d..8f03558 100755
+--- a/routes/api.php
++++ b/routes/api.php
+@@ -55,8 +55,10 @@
+     Route::get('features', FeatureController::class)->name('features');
+ 
+     Route::prefix('geo')->name('geo.')->group(function () {
++        Route::get('provinces', [GeoController::class, 'provinces'])->name('provinces');
++        Route::get('cities', [GeoController::class, 'cities'])->name('cities');
+         Route::get('communes', [GeoController::class, 'communes'])->name('communes');
+-        Route::get('communes/{commune}/quartiers', [GeoController::class, 'quartiers'])->name('quartiers');
++        Route::get('communes/{commune}/quartiers', [GeoController::class, 'quartiers'])->whereNumber('commune')->name('quartiers');
+     });
+ 
+     // Authentification (module A)
+@@ -271,6 +273,15 @@
+             Route::post('{report}/handle', [Admin\ReportAdminController::class, 'handle'])->whereNumber('report')->name('handle');
+         });
+ 
++        Route::middleware('can:geo.manage')->prefix('geo')->name('geo.')->group(function () {
++            Route::post('cities', [Admin\GeoAdminController::class, 'storeCity'])->name('cities.store');
++            Route::put('cities/{city}', [Admin\GeoAdminController::class, 'updateCity'])->whereNumber('city')->name('cities.update');
++            Route::post('cities/{city}/communes', [Admin\GeoAdminController::class, 'storeCommune'])->whereNumber('city')->name('communes.store');
++            Route::put('communes/{commune}', [Admin\GeoAdminController::class, 'updateCommune'])->whereNumber('commune')->name('communes.update');
++            Route::post('communes/{commune}/quartiers', [Admin\GeoAdminController::class, 'storeQuartiers'])->whereNumber('commune')->name('quartiers.store');
++            Route::put('quartiers/{quartier}', [Admin\GeoAdminController::class, 'updateQuartier'])->whereNumber('quartier')->name('quartiers.update');
++        });
++
+         Route::get('audit-logs', [Admin\AuditLogController::class, 'index'])->middleware('can:audit.view')->name('audit-logs');
+ 
+         Route::middleware('can:organizations.verify')->prefix('organizations')->name('organizations.')->group(function () {
+diff --git a/tests/Feature/Api/GeoTest.php b/tests/Feature/Api/GeoTest.php
+index af74845..b50f6fd 100755
+--- a/tests/Feature/Api/GeoTest.php
++++ b/tests/Feature/Api/GeoTest.php
+@@ -2,9 +2,18 @@
+ 
+ namespace Tests\Feature\Api;
+ 
++use App\Enums\PlatformRole;
++use App\Models\City;
+ use App\Models\Commune;
+-use Database\Seeders\KinshasaCommunesSeeder;
++use App\Models\Province;
++use App\Models\Quartier;
++use App\Models\User;
++use App\Support\Totp;
++use Database\Seeders\GeographySeeder;
++use Database\Seeders\KinshasaQuartiersSeeder;
++use Database\Seeders\RolesAndPermissionsSeeder;
+ use Illuminate\Foundation\Testing\RefreshDatabase;
++use Laravel\Sanctum\Sanctum;
+ use Tests\TestCase;
+ 
+ class GeoTest extends TestCase
+@@ -14,39 +23,86 @@ class GeoTest extends TestCase
+     protected function setUp(): void
+     {
+         parent::setUp();
+-        $this->seed(KinshasaCommunesSeeder::class);
++        $this->seed(GeographySeeder::class);
+     }
+ 
+-    public function test_the_24_communes_of_kinshasa_are_listed_alphabetically(): void
++    public function test_the_26_provinces_and_their_cities_are_listed(): void
+     {
+-        $response = $this->getJson('/api/v1/geo/communes')->assertOk()->assertJsonCount(24, 'data');
++        $this->getJson('/api/v1/geo/provinces')->assertOk()->assertJsonCount(26, 'data');
+ 
+-        $names = collect($response->json('data'))->pluck('name');
+-        $this->assertSame($names->sort()->values()->all(), $names->all());
+-        $this->assertContains('Gombe', $names);
++        // Les 26 chefs-lieux sont présents.
++        $this->assertSame(26, City::where('is_capital', true)->count());
++        $this->assertSame(34, City::where('kind', 'ville')->count());
++
++        $this->getJson('/api/v1/geo/cities?province=haut-katanga')
++            ->assertOk()
++            ->assertJsonPath('data.0.province', 'Haut-Katanga')
++            ->assertJsonFragment(['name' => 'Lubumbashi', 'is_capital' => true]);
+     }
+ 
+-    public function test_communes_can_be_filtered_by_district(): void
++    public function test_communes_are_listed_by_city_and_district(): void
+     {
+-        $this->getJson('/api/v1/geo/communes?district=Tshangu')
+-            ->assertOk()
+-            ->assertJsonCount(5, 'data');
++        $response = $this->getJson('/api/v1/geo/communes?city=kinshasa')->assertOk()->assertJsonCount(24, 'data');
++        $names = collect($response->json('data'))->pluck('name');
++        $this->assertSame($names->sort()->values()->all(), $names->all());
++
++        $this->getJson('/api/v1/geo/communes?city=lubumbashi')->assertOk()->assertJsonCount(7, 'data');
++        $this->getJson('/api/v1/geo/communes?city=kinshasa&district=Tshangu')->assertOk()->assertJsonCount(5, 'data');
++
++        // Même nom, villes différentes : deux communes distinctes.
++        $this->assertSame(2, Commune::where('slug', 'kalamu')->count());
+     }
+ 
+-    public function test_quartiers_of_a_commune_are_returned_by_slug(): void
++    public function test_quartiers_of_a_commune_are_returned_by_id(): void
+     {
+         $gombe = Commune::where('slug', 'gombe')->firstOrFail();
+         $gombe->quartiers()->create(['name' => 'Golf', 'slug' => 'golf']);
+ 
+-        $this->getJson('/api/v1/geo/communes/gombe/quartiers')
++        $this->getJson("/api/v1/geo/communes/{$gombe->id}/quartiers")
+             ->assertOk()
+             ->assertJsonPath('data.0.name', 'Golf');
+     }
+ 
+-    public function test_seeder_can_run_twice_without_duplicates(): void
++    public function test_the_365_official_quartiers_of_kinshasa_are_seeded_idempotently(): void
++    {
++        $this->seed(KinshasaQuartiersSeeder::class);
++        $this->seed(KinshasaQuartiersSeeder::class);
++        $this->seed(GeographySeeder::class);
++
++        $this->assertSame(365, Quartier::count());
++        $this->assertSame(46, Commune::where('slug', 'kimbanseke')->firstOrFail()->quartiers()->count());
++        $this->assertSame(26, Province::count());
++    }
++
++    public function test_geo_managers_can_complete_the_referential(): void
++    {
++        $this->seed(RolesAndPermissionsSeeder::class);
++        $admin = User::factory()->create();
++        $admin->assignRole(PlatformRole::Admin->value);
++        $admin->forceFill(['two_factor_secret' => Totp::generateSecret(), 'two_factor_confirmed_at' => now()])->save();
++        Sanctum::actingAs($admin);
++
++        $province = Province::where('slug', 'kongo-central')->firstOrFail();
++
++        $cityId = $this->postJson('/api/v1/admin/geo/cities', ['province_id' => $province->id, 'name' => 'Mbanza-Ngungu', 'kind' => 'cite'])
++            ->assertCreated()->json('data.id');
++
++        $communeId = $this->postJson("/api/v1/admin/geo/cities/{$cityId}/communes", ['name' => 'Ngungu'])
++            ->assertCreated()->json('data.id');
++
++        $this->postJson("/api/v1/admin/geo/cities/{$cityId}/communes", ['name' => 'Ngungu'])->assertUnprocessable();
++
++        $this->postJson("/api/v1/admin/geo/communes/{$communeId}/quartiers", ['names' => ['Disengomoka', 'Disengomoka', 'Gare']])
++            ->assertCreated()->assertJsonCount(2, 'data');
++
++        $this->assertDatabaseHas('audit_logs', ['action' => 'geo.city.created']);
++    }
++
++    public function test_other_users_cannot_change_the_referential(): void
+     {
+-        $this->seed(KinshasaCommunesSeeder::class);
++        $this->seed(RolesAndPermissionsSeeder::class);
++        Sanctum::actingAs(User::factory()->create());
+ 
+-        $this->assertSame(24, Commune::count());
++        $this->postJson('/api/v1/admin/geo/cities', ['province_id' => 1, 'name' => 'X', 'kind' => 'cite'])->assertForbidden();
+     }
+ }
+diff --git a/tests/Feature/Jobs/AiAssistantTest.php b/tests/Feature/Jobs/AiAssistantTest.php
+index a3a0b41..13e7660 100644
+--- a/tests/Feature/Jobs/AiAssistantTest.php
++++ b/tests/Feature/Jobs/AiAssistantTest.php
+@@ -85,6 +85,32 @@ public function test_provider_errors_and_daily_limits_give_clear_messages(): voi
+         $this->postJson("/api/v1/organizations/{$this->company->public_id}/ai/job-draft", ['title' => 'Comptable'])->assertStatus(429)->assertJsonPath('code', 'ai_limit_reached');
+     }
+ 
++    public function test_the_fallback_provider_answers_when_the_main_one_fails(): void
++    {
++        $this->open('ai_job_writing');
++        config([
++            'ai.provider' => 'gemini', 'ai.gemini.key' => 'gemini-test',
++            'ai.fallback_provider' => 'grok', 'ai.grok.key' => 'xai-test',
++        ]);
++        Http::fake([
++            'generativelanguage.googleapis.com/*' => Http::response(['error' => ['message' => 'quota']], 429),
++            'api.x.ai/*' => Http::response([
++                'model' => 'grok-test',
++                'choices' => [['message' => ['content' => json_encode(['description' => 'Poste de comptable au siège.', 'skills' => []])]]],
++                'usage' => ['prompt_tokens' => 50, 'completion_tokens' => 30],
++            ]),
++        ]);
++        Sanctum::actingAs($this->recruiter);
++
++        $this->postJson("/api/v1/organizations/{$this->company->public_id}/ai/job-draft", ['title' => 'Comptable'])
++            ->assertOk()
++            ->assertJsonPath('data.generated', true);
++
++        $this->assertDatabaseHas('ai_requests', ['provider' => 'gemini', 'status' => 'failed']);
++        $this->assertDatabaseHas('ai_requests', ['provider' => 'grok', 'status' => 'ok', 'model' => 'grok-test']);
++        Http::assertSent(fn ($request) => str_contains($request->url(), 'generativelanguage') && $request['reasoning_effort'] === 'low' && $request->hasHeader('Authorization', 'Bearer gemini-test'));
++    }
++
+     public function test_reading_a_resume_requires_consent_and_returns_a_reviewed_proposal(): void
+     {
+         if (! class_exists(ZipArchive::class)) {
+diff --git a/tests/Feature/Jobs/LocationTest.php b/tests/Feature/Jobs/LocationTest.php
+new file mode 100644
+index 0000000..eaa4c57
+--- /dev/null
++++ b/tests/Feature/Jobs/LocationTest.php
+@@ -0,0 +1,95 @@
++<?php
++
++namespace Tests\Feature\Jobs;
++
++use App\Models\City;
++use App\Models\Commune;
++use App\Models\JobOffer;
++use App\Models\User;
++use Laravel\Sanctum\Sanctum;
++
++/** Localisation dans toute la RDC : ville, commune, quartier et localité libre. */
++class LocationTest extends JobTestCase
++{
++    private function city(string $slug): City
++    {
++        return City::where('slug', $slug)->firstOrFail();
++    }
++
++    private function commune(string $city, string $slug): Commune
++    {
++        return Commune::where('city_id', $this->city($city)->id)->where('slug', $slug)->firstOrFail();
++    }
++
++    public function test_the_city_is_deduced_from_the_commune(): void
++    {
++        $job = $this->publishedJob(['commune_id' => $this->commune('lubumbashi', 'kenya')->id, 'latitude' => null, 'longitude' => null]);
++
++        $this->assertSame($this->city('lubumbashi')->id, $job->city_id);
++        $this->getJson("/api/v1/jobs/{$job->slug}")
++            ->assertOk()
++            ->assertJsonPath('data.location.city', 'Lubumbashi')
++            ->assertJsonPath('data.location.commune', 'Kenya');
++    }
++
++    public function test_a_commune_must_belong_to_the_chosen_city(): void
++    {
++        Sanctum::actingAs($this->recruiter);
++
++        $this->postJson('/api/v1/organizations/'.$this->company->public_id.'/jobs', $this->jobPayload([
++            'city_id' => $this->city('goma')->id,
++            'commune_id' => $this->commune('kinshasa', 'gombe')->id,
++        ]))->assertUnprocessable()->assertJsonValidationErrors(['commune_id']);
++    }
++
++    public function test_a_city_without_listed_communes_and_a_free_locality_are_accepted(): void
++    {
++        $uvira = $this->publishedJob(['commune_id' => null, 'city_id' => $this->city('uvira')->id, 'latitude' => null, 'longitude' => null]);
++        $this->assertSame('Uvira', $this->getJson("/api/v1/jobs/{$uvira->slug}")->json('data.location.city'));
++
++        $elsewhere = $this->publishedJob(['commune_id' => null, 'locality' => 'Mbanza-Ngungu', 'latitude' => null, 'longitude' => null]);
++        $this->assertSame('Mbanza-Ngungu', $this->getJson("/api/v1/jobs/{$elsewhere->slug}")->json('data.location.city'));
++    }
++
++    public function test_jobs_are_filtered_by_city_and_province_with_remote_jobs_kept(): void
++    {
++        $this->publishedJob(['title' => 'Comptable Kinshasa']);
++        $this->publishedJob(['title' => 'Comptable Bukavu', 'commune_id' => $this->commune('bukavu', 'ibanda')->id, 'latitude' => null, 'longitude' => null]);
++        $this->publishedJob(['title' => 'Rédacteur à distance', 'workplace_type' => 'remote', 'commune_id' => null, 'latitude' => null, 'longitude' => null]);
++
++        $titles = fn (string $query) => collect($this->getJson('/api/v1/jobs?'.$query)->assertOk()->json('data'))->pluck('title')->sort()->values()->all();
++
++        $this->assertSame(['Comptable Bukavu', 'Rédacteur à distance'], $titles('city_id='.$this->city('bukavu')->id));
++        $this->assertSame(['Comptable Bukavu', 'Rédacteur à distance'], $titles('province_id='.$this->city('bukavu')->province_id));
++        $this->assertSame(['Comptable Kinshasa', 'Rédacteur à distance'], $titles('city_id='.$this->city('kinshasa')->id));
++    }
++
++    public function test_changing_city_clears_a_commune_that_no_longer_matches(): void
++    {
++        $user = User::factory()->create();
++        Sanctum::actingAs($user);
++        $masina = $this->commune('kinshasa', 'masina');
++
++        $this->putJson('/api/v1/me/profile', ['commune_id' => $masina->id, 'quartier_name' => 'Petro-Congo'])
++            ->assertOk()
++            ->assertJsonPath('data.location.city', 'Kinshasa');
++
++        $this->putJson('/api/v1/me/profile', ['city_id' => $this->city('goma')->id])
++            ->assertOk()
++            ->assertJsonPath('data.location.city', 'Goma')
++            ->assertJsonPath('data.location.commune', null)
++            ->assertJsonPath('data.location.quartier', null);
++    }
++
++    public function test_the_job_location_is_kept_when_other_fields_change(): void
++    {
++        $job = $this->publishedJob(['commune_id' => $this->commune('lubumbashi', 'kenya')->id]);
++        Sanctum::actingAs($this->recruiter);
++
++        $this->putJson("/api/v1/manage/jobs/{$job->public_id}", ['title' => 'Électricien industriel'])->assertOk();
++
++        $job = JobOffer::find($job->id);
++        $this->assertSame($this->city('lubumbashi')->id, $job->city_id);
++        $this->assertSame($this->commune('lubumbashi', 'kenya')->id, $job->commune_id);
++    }
++}
+diff --git a/tests/Feature/Me/ProfileTest.php b/tests/Feature/Me/ProfileTest.php
+index 31f2dce..c0f2a09 100755
+--- a/tests/Feature/Me/ProfileTest.php
++++ b/tests/Feature/Me/ProfileTest.php
+@@ -4,7 +4,7 @@
+ 
+ use App\Models\Commune;
+ use App\Models\User;
+-use Database\Seeders\KinshasaCommunesSeeder;
++use Database\Seeders\GeographySeeder;
+ use Illuminate\Http\UploadedFile;
+ use Illuminate\Support\Facades\Storage;
+ use Laravel\Sanctum\Sanctum;
+@@ -17,7 +17,7 @@ class ProfileTest extends AuthTestCase
+     protected function setUp(): void
+     {
+         parent::setUp();
+-        $this->seed(KinshasaCommunesSeeder::class);
++        $this->seed(GeographySeeder::class);
+ 
+         $this->user = User::factory()->create([
+             'first_name' => 'Grâce',
+diff --git a/tests/Feature/Me/PublicProfileTest.php b/tests/Feature/Me/PublicProfileTest.php
+index 0b136d5..d8be2e5 100755
+--- a/tests/Feature/Me/PublicProfileTest.php
++++ b/tests/Feature/Me/PublicProfileTest.php
+@@ -4,7 +4,7 @@
+ 
+ use App\Models\Commune;
+ use App\Models\User;
+-use Database\Seeders\KinshasaCommunesSeeder;
++use Database\Seeders\GeographySeeder;
+ use Laravel\Sanctum\Sanctum;
+ use Tests\Feature\Auth\AuthTestCase;
+ 
+@@ -15,7 +15,7 @@ class PublicProfileTest extends AuthTestCase
+     protected function setUp(): void
+     {
+         parent::setUp();
+-        $this->seed(KinshasaCommunesSeeder::class);
++        $this->seed(GeographySeeder::class);
+ 
+         $this->owner = User::factory()->create([
+             'first_name' => 'Grâce',
+diff --git a/tests/Feature/NotificationTest.php b/tests/Feature/NotificationTest.php
+index 2fca2dc..2feeda9 100644
+--- a/tests/Feature/NotificationTest.php
++++ b/tests/Feature/NotificationTest.php
+@@ -11,7 +11,7 @@
+ use App\Services\Organizations\OrganizationService;
+ use App\Notifications\ApplicationStatusChangedNotification;
+ use Database\Seeders\JobCategorySeeder;
+-use Database\Seeders\KinshasaCommunesSeeder;
++use Database\Seeders\GeographySeeder;
+ use Database\Seeders\RolesAndPermissionsSeeder;
+ use Illuminate\Foundation\Testing\RefreshDatabase;
+ use Laravel\Sanctum\Sanctum;
+@@ -35,7 +35,7 @@ class NotificationTest extends TestCase
+     protected function setUp(): void
+     {
+         parent::setUp();
+-        $this->seed([RolesAndPermissionsSeeder::class, KinshasaCommunesSeeder::class, JobCategorySeeder::class]);
++        $this->seed([RolesAndPermissionsSeeder::class, GeographySeeder::class, JobCategorySeeder::class]);
+ 
+         $this->owner = User::factory()->create();
+         $this->recruiter = User::factory()->create();
+diff --git a/tests/Feature/Organizations/OrganizationTestCase.php b/tests/Feature/Organizations/OrganizationTestCase.php
+index 6c56d5b..5821a26 100644
+--- a/tests/Feature/Organizations/OrganizationTestCase.php
++++ b/tests/Feature/Organizations/OrganizationTestCase.php
+@@ -7,7 +7,7 @@
+ use App\Models\Organization;
+ use App\Models\User;
+ use App\Support\Totp;
+-use Database\Seeders\KinshasaCommunesSeeder;
++use Database\Seeders\GeographySeeder;
+ use Database\Seeders\RolesAndPermissionsSeeder;
+ use Illuminate\Foundation\Testing\RefreshDatabase;
+ use Illuminate\Support\Facades\Notification;
+@@ -21,7 +21,7 @@ abstract class OrganizationTestCase extends TestCase
+     protected function setUp(): void
+     {
+         parent::setUp();
+-        $this->seed([RolesAndPermissionsSeeder::class, KinshasaCommunesSeeder::class]);
++        $this->seed([RolesAndPermissionsSeeder::class, GeographySeeder::class]);
+         Notification::fake();
+     }
+ 

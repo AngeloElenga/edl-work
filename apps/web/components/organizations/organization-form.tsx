@@ -10,13 +10,14 @@ import { Spinner } from '@/components/ui/spinner'
 import { useAction } from '@/hooks/use-action'
 import { api } from '@/lib/api/client'
 import { LEGAL_FORMS, ORGANIZATION_SIZES, ORGANIZATION_TYPES, REGISTRATION_TYPES, SECTORS } from '@/lib/organizations'
-import type { Commune } from '@/lib/types/jobs'
+import { LocationFields, locationFrom, locationPayload } from '@/components/geo/location-fields'
+import type { City } from '@/lib/types/jobs'
 import type { OrganizationDetail } from '@/lib/types/user'
 
 const card = 'rounded-xl border border-border bg-card p-5 sm:p-6'
 
 /** Création (sans `organization`) ou modification d'une organisation. */
-export function OrganizationForm({ organization, communes }: { organization?: OrganizationDetail; communes: Commune[] }) {
+export function OrganizationForm({ organization, cities }: { organization?: OrganizationDetail; cities: City[] }) {
   const router = useRouter()
   const { pending, error, run } = useAction()
   const [saved, setSaved] = React.useState(false)
@@ -31,8 +32,6 @@ export function OrganizationForm({ organization, communes }: { organization?: Or
     email: organization?.email ?? '',
     phone: organization?.phone ?? '',
     website: organization?.website ?? '',
-    commune_id: organization?.commune_id ? String(organization.commune_id) : '',
-    quartier_name: organization?.location.quartier ?? '',
     address: organization?.location.address ?? '',
     legal_name: organization?.legal_name ?? '',
     legal_form: organization?.legal_form ?? '',
@@ -40,6 +39,14 @@ export function OrganizationForm({ organization, communes }: { organization?: Or
     id_nat: organization?.id_nat ?? '',
     nif: organization?.nif ?? '',
   })
+
+  const [location, setLocation] = React.useState(() => locationFrom({
+    city_id: organization?.city_id,
+    locality: organization?.locality,
+    commune_id: organization?.commune_id,
+    quartier_id: organization?.quartier_id,
+    quartier_name: organization?.quartier_id ? null : organization?.location.quartier,
+  }))
 
   const set = (name: keyof typeof form) => (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
     setSaved(false)
@@ -59,8 +66,7 @@ export function OrganizationForm({ organization, communes }: { organization?: Or
       email: form.email || null,
       phone: form.phone || null,
       website: form.website || null,
-      commune_id: form.commune_id ? Number(form.commune_id) : null,
-      quartier_name: form.quartier_name || null,
+      ...locationPayload(location),
       address: form.address || null,
       legal_name: registered ? form.legal_name || null : null,
       legal_form: registered ? form.legal_form || null : null,
@@ -143,13 +149,7 @@ export function OrganizationForm({ organization, communes }: { organization?: Or
           <Field label="Téléphone" htmlFor="phone" error={err('phone')}><Input {...fieldProps('phone', err('phone'))} type="tel" value={form.phone} onChange={set('phone')} /></Field>
           <Field label="E-mail" htmlFor="email" error={err('email')}><Input {...fieldProps('email', err('email'))} type="email" value={form.email} onChange={set('email')} /></Field>
           <Field label="Site web" htmlFor="website" error={err('website')} className="sm:col-span-2"><Input {...fieldProps('website', err('website'))} type="url" value={form.website} onChange={set('website')} placeholder="https://" /></Field>
-          <Field label="Commune" htmlFor="commune_id" error={err('commune_id')}>
-            <Select {...fieldProps('commune_id', err('commune_id'))} value={form.commune_id} onChange={set('commune_id')}>
-              <option value="">Choisir une commune</option>
-              {communes.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-            </Select>
-          </Field>
-          <Field label="Quartier" htmlFor="quartier_name" error={err('quartier_name')}><Input {...fieldProps('quartier_name', err('quartier_name'))} value={form.quartier_name} onChange={set('quartier_name')} maxLength={150} /></Field>
+          <LocationFields value={location} onChange={(value) => { setSaved(false); setLocation(value) }} cities={cities} error={err} />
           <Field label="Adresse" htmlFor="address" error={err('address')} className="sm:col-span-2"><Input {...fieldProps('address', err('address'))} value={form.address} onChange={set('address')} placeholder="N°, avenue, repère" maxLength={255} /></Field>
         </div>
       </section>

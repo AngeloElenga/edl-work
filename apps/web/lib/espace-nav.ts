@@ -4,7 +4,7 @@ import type { CurrentUser, FeatureMap, MyOrganization } from '@/lib/types/user'
  * Nom d'icône (et non le composant) : le menu est construit côté serveur puis
  * transmis à un composant client, qui ne peut recevoir que des données simples.
  */
-export type NavIcon = 'dashboard' | 'bell' | 'applications' | 'saved' | 'profile' | 'interviews' | 'experiences' | 'education' | 'skills' | 'documents' | 'settings' | 'security' | 'organization' | 'plus' | 'invitations' | 'users' | 'verification' | 'reports' | 'switches' | 'audit' | 'admin'
+export type NavIcon = 'dashboard' | 'bell' | 'applications' | 'saved' | 'profile' | 'interviews' | 'experiences' | 'education' | 'skills' | 'documents' | 'settings' | 'security' | 'organization' | 'plus' | 'invitations' | 'users' | 'verification' | 'reports' | 'switches' | 'audit' | 'admin' | 'moderation' | 'map' | 'trainings' | 'certificate'
 
 export type NavItem = { href: string; label: string; icon: NavIcon; exact?: boolean }
 export type NavSection = { title: string; items: NavItem[] }
@@ -56,9 +56,20 @@ export function buildEspaceNav(user: CurrentUser, features: FeatureMap, organiza
     })
   }
 
+  if (features.trainings) {
+    sections.push({
+      title: 'FORMATION',
+      items: [
+        { href: '/espace/formations', label: 'Mes formations', icon: 'trainings', exact: true },
+        { href: '/espace/formations/favoris', label: 'Formations favorites', icon: 'saved' },
+        { href: '/espace/attestations', label: 'Mes attestations', icon: 'certificate' },
+      ],
+    })
+  }
+
   if (recruiter) {
     sections.push({
-      title: 'RECRUTEMENT',
+      title: 'MES ORGANISATIONS',
       items: [
         ...organizations.map((organization) => ({ href: `/espace/organisations/${organization.id}`, label: organization.name, icon: 'organization' as const })),
         { href: '/espace/organisations/invitations', label: 'Invitations reçues', icon: 'invitations' },
@@ -72,7 +83,7 @@ export function buildEspaceNav(user: CurrentUser, features: FeatureMap, organiza
       title: 'MON PARCOURS',
       items: [
         { href: '/espace/parcours/experiences', label: 'Expériences', icon: 'experiences' },
-        { href: '/espace/parcours/formation', label: 'Formation', icon: 'education' },
+        { href: '/espace/parcours/formation', label: 'Études et diplômes', icon: 'education' },
         { href: '/espace/parcours/competences', label: 'Compétences', icon: 'skills' },
         { href: '/espace/parcours/documents', label: 'Documents & CV', icon: 'documents' },
       ],
@@ -89,9 +100,12 @@ export function buildAdminNav(user: CurrentUser): NavSection[] {
   const items: NavItem[] = [{ href: '/admin', label: 'Tableau de bord', icon: 'dashboard', exact: true }]
   if (can('users.view')) items.push({ href: '/admin/utilisateurs', label: 'Utilisateurs', icon: 'users' })
   if (can('organizations.verify')) items.push({ href: '/admin/verifications', label: 'Vérifications', icon: 'verification' })
+  if (can('jobs.moderate')) items.push({ href: '/admin/moderation', label: 'Offres à vérifier', icon: 'moderation' })
   if (can('reports.handle')) items.push({ href: '/admin/signalements', label: 'Signalements', icon: 'reports' })
 
   const settings: NavItem[] = []
+  if (can('geo.manage')) settings.push({ href: '/admin/geographie', label: 'Villes et quartiers', icon: 'map' })
+  if (can('content.moderate')) items.push({ href: '/admin/formations', label: 'Formations', icon: 'trainings' })
   if (can('features.manage')) settings.push({ href: '/admin/fonctionnalites', label: 'Fonctionnalités', icon: 'switches' })
   if (can('audit.view')) settings.push({ href: '/admin/journal', label: 'Journal d’audit', icon: 'audit' })
 

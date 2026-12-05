@@ -4,6 +4,7 @@ export type AdminOverview = {
   jobs: { published: number; published_this_week: number; suspended: number }
   applications: { total: number; this_week: number; hired: number; success_rate: number }
   interviews: { upcoming: number; completed: number; no_show: number }
+  trainings: { published: number; suspended: number; enrollments: number; enrollments_this_week: number; completed: number; certificates: number }
   moderation: { open_reports: number }
   generated_at: string
 }
@@ -24,6 +25,7 @@ export type AdminUser = {
 
 export type AdminUserDetail = AdminUser & {
   headline: string | null
+  city: string | null
   commune: string | null
   email_verified: boolean
   phone_verified: boolean
@@ -41,7 +43,7 @@ export type AdminReport = {
   description: string | null
   status: 'open' | 'resolved' | 'dismissed'
   status_label: string
-  subject: { type: 'user' | 'organization' | 'job'; id: string; label: string } | null
+  subject: { type: 'user' | 'organization' | 'job' | 'course'; id: string; label: string; slug?: string } | null
   open_reports_on_subject: number
   reporter: { edl_id: string; full_name: string } | null
   handled_by: string | null

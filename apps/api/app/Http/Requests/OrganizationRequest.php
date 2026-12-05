@@ -5,8 +5,8 @@ namespace App\Http\Requests;
 use App\Enums\OrganizationSize;
 use App\Enums\OrganizationType;
 use App\Enums\RegistrationType;
-use App\Models\Quartier;
 use App\Rules\ValidPhoneNumber;
+use App\Http\Requests\Concerns\ValidatesLocation;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
@@ -14,6 +14,8 @@ use Illuminate\Validation\Validator;
 /** Création (POST) et modification (PUT) d'une organisation. */
 class OrganizationRequest extends FormRequest
 {
+    use ValidatesLocation;
+
     public function rules(): array
     {
         $creating = $this->isMethod('post');
@@ -35,9 +37,7 @@ class OrganizationRequest extends FormRequest
             'email' => ['sometimes', 'nullable', 'email:rfc', 'max:191'],
             'phone' => ['sometimes', 'nullable', 'string', 'max:25', new ValidPhoneNumber],
             'website' => ['sometimes', 'nullable', 'url:https,http', 'max:255'],
-            'commune_id' => ['sometimes', 'nullable', 'integer', 'exists:communes,id'],
-            'quartier_id' => ['sometimes', 'nullable', 'integer', 'exists:quartiers,id'],
-            'quartier_name' => ['sometimes', 'nullable', 'string', 'max:150'],
+            ...$this->locationRules(),
             'address' => ['sometimes', 'nullable', 'string', 'max:255'],
         ];
     }
@@ -61,14 +61,7 @@ class OrganizationRequest extends FormRequest
     {
         return [
             function (Validator $validator) {
-                if ($this->filled('quartier_id')) {
-                    $communeId = $this->input('commune_id', $this->route('organization')?->commune_id);
-                    $quartier = Quartier::find($this->integer('quartier_id'));
-
-                    if ($quartier && (int) $quartier->commune_id !== (int) $communeId) {
-                        $validator->errors()->add('quartier_id', 'Ce quartier n’appartient pas à la commune choisie.');
-                    }
-                }
+                $this->checkLocation($validator, $this->route('organization'));
             },
         ];
     }

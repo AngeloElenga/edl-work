@@ -8,7 +8,7 @@ use App\Enums\EducationLevel;
 use App\Enums\SalaryPeriod;
 use App\Enums\WorkplaceType;
 use App\Enums\WorkSchedule;
-use App\Models\Quartier;
+use App\Http\Requests\Concerns\ValidatesLocation;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
@@ -16,6 +16,8 @@ use Illuminate\Validation\Validator;
 /** Champs d'une offre (cahier §B.1). POST : création ; PUT : modification partielle. */
 class JobOfferRequest extends FormRequest
 {
+    use ValidatesLocation;
+
     public function rules(): array
     {
         $required = $this->isMethod('post') ? 'required' : 'sometimes';
@@ -45,8 +47,7 @@ class JobOfferRequest extends FormRequest
             'questions.*.label' => ['required', 'string', 'max:300'],
             'questions.*.required' => ['sometimes', 'boolean'],
 
-            'commune_id' => ['sometimes', 'nullable', 'integer', 'exists:communes,id'],
-            'quartier_id' => ['sometimes', 'nullable', 'integer', 'exists:quartiers,id'],
+            ...$this->locationRules(),
             'address' => ['sometimes', 'nullable', 'string', 'max:255'],
             'latitude' => ['nullable', 'numeric', 'between:-90,90', 'required_with:longitude'],
             'longitude' => ['nullable', 'numeric', 'between:-180,180', 'required_with:latitude'],
@@ -84,14 +85,7 @@ class JobOfferRequest extends FormRequest
     {
         return [
             function (Validator $validator) {
-                if ($this->filled('quartier_id')) {
-                    $communeId = $this->input('commune_id', $this->route('job')?->commune_id);
-                    $quartier = Quartier::find($this->integer('quartier_id'));
-
-                    if ($quartier && (int) $quartier->commune_id !== (int) $communeId) {
-                        $validator->errors()->add('quartier_id', 'Ce quartier n’appartient pas à la commune choisie.');
-                    }
-                }
+                $this->checkLocation($validator, $this->route('job'));
             },
         ];
     }

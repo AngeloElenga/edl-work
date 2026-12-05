@@ -55,11 +55,12 @@ class UserAdminController extends Controller
 
     public function show(User $user): JsonResponse
     {
-        $user->load(['roles', 'organizations', 'profile.commune']);
+        $user->load(['roles', 'organizations', 'profile.city', 'profile.commune']);
 
         return ApiResponse::success([
             ...$this->summary($user),
             'headline' => $user->profile?->headline,
+            'city' => $user->profile?->city?->name ?? $user->profile?->locality,
             'commune' => $user->profile?->commune?->name,
             'email_verified' => $user->email_verified_at !== null,
             'phone_verified' => $user->phone_verified_at !== null,

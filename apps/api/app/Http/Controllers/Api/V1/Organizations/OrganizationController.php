@@ -24,6 +24,7 @@ class OrganizationController extends Controller
         $request->validate([
             'q' => ['nullable', 'string', 'max:100'],
             'sector' => ['nullable', Rule::in(array_keys(config('edl.organizations.sectors')))],
+            'city_id' => ['nullable', 'integer'],
             'commune_id' => ['nullable', 'integer'],
             'type' => ['nullable', Rule::in(['company', 'training_organization'])],
             'verified' => ['nullable', 'boolean'],
@@ -34,10 +35,11 @@ class OrganizationController extends Controller
             ->where('status', Organization::STATUS_ACTIVE)
             ->when($request->filled('q'), fn ($query) => $query->where('name', 'like', '%'.addcslashes($request->string('q'), '%_').'%'))
             ->when($request->filled('sector'), fn ($query) => $query->where('sector', $request->string('sector')))
+            ->when($request->filled('city_id'), fn ($query) => $query->where('city_id', $request->integer('city_id')))
             ->when($request->filled('commune_id'), fn ($query) => $query->where('commune_id', $request->integer('commune_id')))
             ->when($request->filled('type'), fn ($query) => $query->where('type', $request->string('type')))
             ->when($request->boolean('verified'), fn ($query) => $query->where('verification_status', VerificationStatus::Verified->value))
-            ->with(['commune', 'quartier'])
+            ->with(['city', 'commune', 'quartier'])
             // Les organisations vérifiées d'abord, puis par nom.
             ->orderByRaw('verification_status = ? desc', [VerificationStatus::Verified->value])
             ->orderBy('name')
@@ -50,7 +52,7 @@ class OrganizationController extends Controller
     {
         $organization = Organization::where('slug', $slug)
             ->where('status', Organization::STATUS_ACTIVE)
-            ->with(['commune', 'quartier'])
+            ->with(['city', 'commune', 'quartier'])
             ->firstOrFail();
 
         return ApiResponse::success(new OrganizationResource($organization));
@@ -60,7 +62,7 @@ class OrganizationController extends Controller
     {
         $organization = $service->create($request->user(), $request->validated());
 
-        return ApiResponse::created(new OrganizationDetailResource($organization->fresh(['commune', 'quartier']), $request->user()), 'Organisation créée.');
+        return ApiResponse::created(new OrganizationDetailResource($organization->fresh(['city', 'commune', 'quartier']), $request->user()), 'Organisation créée.');
     }
 
     /** Vue interne (membres et équipe de vérification). */
@@ -68,7 +70,7 @@ class OrganizationController extends Controller
     {
         $this->authorize('viewInternal', $organization);
 
-        return ApiResponse::success(new OrganizationDetailResource($organization->load(['commune', 'quartier']), $request->user()));
+        return ApiResponse::success(new OrganizationDetailResource($organization->load(['city', 'commune', 'quartier']), $request->user()));
     }
 
     public function update(OrganizationRequest $request, Organization $organization, VerificationService $verification, AuditLogger $audit): JsonResponse
@@ -86,7 +88,7 @@ class OrganizationController extends Controller
         $audit->log('organization.updated', $organization, $request->user(), $before, $organization->only(array_keys($request->validated())));
         $verification->invalidateIfLegalDataChanged($organization, $request->user());
 
-        return ApiResponse::success(new OrganizationDetailResource($organization->fresh(['commune', 'quartier']), $request->user()), 'Organisation mise à jour.');
+        return ApiResponse::success(new OrganizationDetailResource($organization->fresh(['city', 'commune', 'quartier']), $request->user()), 'Organisation mise à jour.');
     }
 
     public function destroy(Request $request, Organization $organization, AuditLogger $audit): JsonResponse
@@ -108,7 +110,7 @@ class OrganizationController extends Controller
     /** Organisations dont l'utilisateur est membre, avec son rôle. */
     public function mine(Request $request): JsonResponse
     {
-        $organizations = $request->user()->organizations()->with(['commune', 'quartier'])->orderBy('name')->get();
+        $organizations = $request->user()->organizations()->with(['city', 'commune', 'quartier'])->orderBy('name')->get();
 
         return ApiResponse::success($organizations->map(fn (Organization $organization) => [
             ...(new OrganizationResource($organization))->resolve($request),

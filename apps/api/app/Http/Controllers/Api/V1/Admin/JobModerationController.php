@@ -38,4 +38,44 @@ class JobModerationController extends Controller
 
         return ApiResponse::success(null, 'Offre rétablie.');
     }
+
+    /** Offres publiées signalées par l'examen automatique (règles et IA), à vérifier par un humain. */
+    public function reviewQueue(Request $request): JsonResponse
+    {
+        $request->validate(['risk' => ['nullable', 'in:medium,high']]);
+
+        $jobs = JobOffer::query()
+            ->whereIn('review_risk', $request->filled('risk') ? [$request->string('risk')->toString()] : ['medium', 'high'])
+            ->where('status', JobStatus::Published->value)
+            ->with('organization')
+            ->orderByRaw("review_risk = 'high' desc")
+            ->latest('reviewed_at')
+            ->paginate(25);
+
+        return response()->json([
+            'data' => collect($jobs->items())->map(fn (JobOffer $job) => [
+                'id' => $job->public_id,
+                'slug' => $job->slug,
+                'title' => $job->title,
+                'organization' => ['id' => $job->organization->public_id, 'name' => $job->organization->name],
+                'risk' => $job->review_risk,
+                'reasons' => $job->review_reasons ?? [],
+                'reviewed_at' => $job->reviewed_at?->toIso8601String(),
+                'published_at' => $job->published_at?->toIso8601String(),
+            ])->values(),
+            'meta' => ['current_page' => $jobs->currentPage(), 'last_page' => $jobs->lastPage(), 'total' => $jobs->total()],
+        ]);
+    }
+
+    /** Un modérateur a vérifié l'offre et la juge correcte. */
+    public function clearReview(Request $request, JobOffer $job, AuditLogger $audit): JsonResponse
+    {
+        $request->validate(['reason' => ['required', 'string', 'min:5', 'max:1000']], [], ['reason' => 'motif']);
+
+        $previous = $job->review_risk;
+        $job->forceFill(['review_risk' => 'low', 'review_reasons' => null, 'reviewed_at' => now()])->save();
+        $audit->log('job.review_cleared', $job, $request->user(), ['risk' => $previous], ['risk' => 'low'], $request->string('reason')->toString());
+
+        return ApiResponse::success(null, 'Offre vérifiée.');
+    }
 }

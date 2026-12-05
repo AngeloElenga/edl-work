@@ -13,7 +13,7 @@ use Illuminate\Http\Request;
 /** Entretiens côté candidat. */
 class MyInterviewController extends Controller
 {
-    private const RELATIONS = ['slots', 'commune', 'organization', 'application.jobOffer', 'application.candidate'];
+    private const RELATIONS = ['slots', 'commune.city', 'organization', 'application.jobOffer', 'application.candidate'];
 
     public function __construct(private readonly InterviewService $service) {}
 

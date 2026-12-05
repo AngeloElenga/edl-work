@@ -34,6 +34,8 @@ class OrganizationDetailResource extends OrganizationResource
             'rccm' => $this->rccm,
             'id_nat' => $this->id_nat,
             'nif' => $this->nif,
+            'city_id' => $this->city_id,
+            'locality' => $this->locality,
             'commune_id' => $this->commune_id,
             'quartier_id' => $this->quartier_id,
             'status' => $this->status,

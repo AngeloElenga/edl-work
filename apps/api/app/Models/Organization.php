@@ -11,6 +11,7 @@ use App\Enums\VerificationStatus;
 use App\Support\PhoneNumber;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use App\Models\Concerns\HasLocation;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -21,7 +22,7 @@ use Illuminate\Support\Str;
 
 class Organization extends Model
 {
-    use HasUuids, SoftDeletes;
+    use HasUuids, SoftDeletes, HasLocation;
 
     public const STATUS_ACTIVE = 'active';
 
@@ -30,7 +31,7 @@ class Organization extends Model
     protected $fillable = [
         'type', 'name', 'legal_name', 'legal_form', 'registration_type', 'rccm', 'id_nat', 'nif',
         'sector', 'description', 'size', 'founded_year', 'email', 'phone', 'website',
-        'commune_id', 'quartier_id', 'quartier_name', 'address',
+        'city_id', 'locality', 'commune_id', 'quartier_id', 'quartier_name', 'address',
     ];
 
     protected $hidden = ['id'];
@@ -51,6 +52,8 @@ class Organization extends Model
         'email' => null,
         'phone' => null,
         'website' => null,
+        'city_id' => null,
+        'locality' => null,
         'commune_id' => null,
         'quartier_id' => null,
         'quartier_name' => null,
@@ -139,15 +142,16 @@ class Organization extends Model
         return $this->hasMany(JobOffer::class);
     }
 
+    public function courses(): HasMany
+    {
+        return $this->hasMany(Course::class);
+    }
+
     public function documents(): HasMany
     {
         return $this->hasMany(OrganizationDocument::class);
     }
 
-    public function commune(): BelongsTo
-    {
-        return $this->belongsTo(Commune::class);
-    }
 
     public function quartier(): BelongsTo
     {

@@ -14,12 +14,13 @@ import type { AdminReport } from '@/lib/types/admin'
 export const metadata: Metadata = { title: 'Signalements' }
 
 const FILTERS = [{ value: 'open', label: 'À traiter' }, { value: 'resolved', label: 'Résolus' }, { value: 'dismissed', label: 'Non fondés' }]
-const SUBJECT = { user: 'Profil', organization: 'Organisation', job: 'Offre' }
+const SUBJECT = { user: 'Profil', organization: 'Organisation', job: 'Offre', course: 'Formation' }
 
 function subjectLink(report: AdminReport): string | null {
   if (!report.subject) return null
   if (report.subject.type === 'user') return `/admin/utilisateurs/${report.subject.id}`
   if (report.subject.type === 'organization') return `/admin/verifications/${report.subject.id}`
+  if (report.subject.type === 'course' && report.subject.slug) return `/formations/${report.subject.slug}`
   return null
 }
 
@@ -28,6 +29,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
   const status = FILTERS.some((item) => item.value === statut) ? statut! : 'open'
   const [me, results] = await Promise.all([getCurrentUser(), serverApi<Paginated<AdminReport>>(`/admin/reports?status=${status}&page=${Number(page) || 1}`)])
   const canModerate = me?.permissions.includes('jobs.moderate') ?? false
+  const canModerateContent = me?.permissions.includes('content.moderate') ?? false
 
   return (
     <>
@@ -58,6 +60,12 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
                 <div className="mt-3 flex flex-wrap gap-2">
                   <ReasonAction label="Suspendre l’offre" title="Suspendre l’offre" description="Elle n’est plus visible ; l’organisation voit le motif." endpoint={`/admin/jobs/${report.subject.id}/suspend`} tone="danger" />
                   <ReasonAction label="Rétablir l’offre" title="Rétablir l’offre" endpoint={`/admin/jobs/${report.subject.id}/restore`} minLength={5} />
+                </div>
+              )}
+              {report.subject?.type === 'course' && canModerateContent && report.status === 'open' && (
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <ReasonAction label="Suspendre la formation" title="Suspendre la formation" description="Elle disparaît du catalogue ; l’organisme voit le motif. Les inscrits gardent leur accès." endpoint={`/admin/courses/${report.subject.id}/suspend`} tone="danger" />
+                  <ReasonAction label="Rétablir la formation" title="Rétablir la formation" endpoint={`/admin/courses/${report.subject.id}/restore`} minLength={5} />
                 </div>
               )}
               {report.status === 'open'

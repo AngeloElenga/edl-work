@@ -7,7 +7,7 @@ use App\Enums\PlatformRole;
 use App\Models\Organization;
 use App\Models\User;
 use App\Support\Totp;
-use Database\Seeders\KinshasaCommunesSeeder;
+use Database\Seeders\GeographySeeder;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
@@ -21,7 +21,7 @@ abstract class OrganizationTestCase extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->seed([RolesAndPermissionsSeeder::class, KinshasaCommunesSeeder::class]);
+        $this->seed([RolesAndPermissionsSeeder::class, GeographySeeder::class]);
         Notification::fake();
     }
 

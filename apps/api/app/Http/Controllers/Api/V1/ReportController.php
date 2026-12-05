@@ -7,6 +7,7 @@ use App\Enums\ReportStatus;
 use App\Exceptions\ApiException;
 use App\Http\Controllers\Controller;
 use App\Http\Responses\ApiResponse;
+use App\Models\Course;
 use App\Models\JobOffer;
 use App\Models\Organization;
 use App\Models\Report;
@@ -63,12 +64,13 @@ class ReportController extends Controller
         return ApiResponse::created(null, 'Merci. Votre signalement a été transmis à notre équipe.');
     }
 
-    private function findSubject(string $type, string $id): User|Organization|JobOffer
+    private function findSubject(string $type, string $id): User|Organization|JobOffer|Course
     {
         $model = match ($type) {
             'user' => User::where('edl_id', strtoupper($id))->orWhere('public_id', $id)->first(),
             'organization' => Organization::where('public_id', $id)->orWhere('slug', $id)->first(),
             'job' => JobOffer::where('public_id', $id)->orWhere('slug', $id)->first(),
+            'course' => Course::where('public_id', $id)->orWhere('slug', $id)->first(),
         };
 
         return $model ?? throw new ApiException('Élément introuvable.', 'not_found', 404);

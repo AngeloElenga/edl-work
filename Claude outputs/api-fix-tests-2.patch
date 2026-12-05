@@ -1,0 +1,83 @@
+diff --git a/app/Http/Controllers/Api/V1/Jobs/JobController.php b/app/Http/Controllers/Api/V1/Jobs/JobController.php
+index 98a66b9..98bca35 100644
+--- a/app/Http/Controllers/Api/V1/Jobs/JobController.php
++++ b/app/Http/Controllers/Api/V1/Jobs/JobController.php
+@@ -117,7 +117,7 @@ public function show(Request $request, string $slug): JsonResponse
+         // Correspondance avec son propre profil (pas pour l'équipe d'administration).
+         $features = app(Features::class);
+         if ($user && ! $user->isStaff() && $features->enabled('ai_matching', $user)) {
+-            $user->loadMissing(['profile', 'skills', 'experiences', 'educations']);
++            $user->load(['profile', 'skills', 'experiences', 'educations']);
+             $extra['match'] = app(MatchingService::class)->match($user, $job, $features->enabled('geo_travel_time', $user));
+         }
+ 
+diff --git a/app/Http/Controllers/Api/V1/Jobs/SuggestionController.php b/app/Http/Controllers/Api/V1/Jobs/SuggestionController.php
+index 11de370..5901e62 100644
+--- a/app/Http/Controllers/Api/V1/Jobs/SuggestionController.php
++++ b/app/Http/Controllers/Api/V1/Jobs/SuggestionController.php
+@@ -36,7 +36,7 @@ public function jobs(Request $request): JsonResponse
+             throw new ApiException('Les comptes de l’équipe d’administration n’ont pas de suggestions d’offres.', 'staff_account', 403);
+         }
+ 
+-        $user->loadMissing(['profile', 'skills', 'experiences', 'educations']);
++        $user->load(['profile', 'skills', 'experiences', 'educations']);
+         $travel = $this->features->enabled('geo_travel_time', $user);
+ 
+         $jobs = JobOffer::query()
+diff --git a/tests/Feature/Admin/FeatureFlagAdminTest.php b/tests/Feature/Admin/FeatureFlagAdminTest.php
+index c2482d2..6899120 100755
+--- a/tests/Feature/Admin/FeatureFlagAdminTest.php
++++ b/tests/Feature/Admin/FeatureFlagAdminTest.php
+@@ -47,7 +47,7 @@ public function test_an_admin_changes_a_switch_with_a_reason_recorded_in_the_aud
+         $admin = $this->staff(PlatformRole::Admin);
+         Sanctum::actingAs($admin);
+ 
+-        $this->putJson('/api/v1/admin/features/skills', ['mode' => 'on', 'reason' => 'Lancement des formations'])
++        $this->putJson('/api/v1/admin/features/services', ['mode' => 'on', 'reason' => 'Lancement des services'])
+             ->assertOk()
+             ->assertJsonPath('data.mode', 'on');
+ 
+@@ -55,7 +55,7 @@ public function test_an_admin_changes_a_switch_with_a_reason_recorded_in_the_aud
+         $this->assertDatabaseHas('audit_logs', [
+             'action' => 'feature.mode_changed',
+             'actor_id' => $admin->id,
+-            'reason' => 'Lancement des formations',
++            'reason' => 'Lancement des services',
+         ]);
+     }
+ 
+@@ -63,7 +63,7 @@ public function test_a_reason_and_a_valid_mode_are_required(): void
+     {
+         Sanctum::actingAs($this->staff(PlatformRole::Admin));
+ 
+-        $this->putJson('/api/v1/admin/features/skills', ['mode' => 'peut-etre'])
++        $this->putJson('/api/v1/admin/features/services', ['mode' => 'peut-etre'])
+             ->assertUnprocessable()
+             ->assertJsonValidationErrors(['mode', 'reason']);
+ 
+@@ -90,7 +90,7 @@ public function test_staff_without_the_permission_cannot_manage_switches(): void
+         Sanctum::actingAs($this->staff(PlatformRole::Moderator));
+ 
+         $this->getJson('/api/v1/admin/features')->assertForbidden();
+-        $this->putJson('/api/v1/admin/features/skills', ['mode' => 'on', 'reason' => 'Je tente'])->assertForbidden();
++        $this->putJson('/api/v1/admin/features/services', ['mode' => 'on', 'reason' => 'Je tente'])->assertForbidden();
+     }
+ 
+     public function test_regular_users_cannot_reach_the_switches(): void
+diff --git a/tests/Feature/FeatureFlagTest.php b/tests/Feature/FeatureFlagTest.php
+index baad245..b44a75e 100755
+--- a/tests/Feature/FeatureFlagTest.php
++++ b/tests/Feature/FeatureFlagTest.php
+@@ -64,10 +64,10 @@ public function test_the_public_list_reflects_the_viewer(): void
+         $this->features()->setMode('services', FeatureMode::Pilot);
+         $this->features()->addTarget('services', $pilot);
+ 
+-        $this->getJson('/api/v1/features')->assertOk()->assertJsonPath('data.skills', false)->assertJsonPath('data.jobs', true);
++        $this->getJson('/api/v1/features')->assertOk()->assertJsonPath('data.services', false)->assertJsonPath('data.jobs', true);
+ 
+         Sanctum::actingAs($pilot);
+-        $this->getJson('/api/v1/features')->assertOk()->assertJsonPath('data.skills', true);
++        $this->getJson('/api/v1/features')->assertOk()->assertJsonPath('data.services', true);
+     }
+ 
+     public function test_a_disabled_feature_blocks_its_routes(): void

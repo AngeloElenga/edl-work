@@ -47,15 +47,15 @@ class FeatureFlagAdminTest extends TestCase
         $admin = $this->staff(PlatformRole::Admin);
         Sanctum::actingAs($admin);
 
-        $this->putJson('/api/v1/admin/features/skills', ['mode' => 'on', 'reason' => 'Lancement des formations'])
+        $this->putJson('/api/v1/admin/features/services', ['mode' => 'on', 'reason' => 'Lancement des services'])
             ->assertOk()
             ->assertJsonPath('data.mode', 'on');
 
-        $this->assertTrue(app(Features::class)->enabled('skills'));
+        $this->assertTrue(app(Features::class)->enabled('services'));
         $this->assertDatabaseHas('audit_logs', [
             'action' => 'feature.mode_changed',
             'actor_id' => $admin->id,
-            'reason' => 'Lancement des formations',
+            'reason' => 'Lancement des services',
         ]);
     }
 
@@ -63,7 +63,7 @@ class FeatureFlagAdminTest extends TestCase
     {
         Sanctum::actingAs($this->staff(PlatformRole::Admin));
 
-        $this->putJson('/api/v1/admin/features/skills', ['mode' => 'peut-etre'])
+        $this->putJson('/api/v1/admin/features/services', ['mode' => 'peut-etre'])
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['mode', 'reason']);
 
@@ -90,7 +90,7 @@ class FeatureFlagAdminTest extends TestCase
         Sanctum::actingAs($this->staff(PlatformRole::Moderator));
 
         $this->getJson('/api/v1/admin/features')->assertForbidden();
-        $this->putJson('/api/v1/admin/features/skills', ['mode' => 'on', 'reason' => 'Je tente'])->assertForbidden();
+        $this->putJson('/api/v1/admin/features/services', ['mode' => 'on', 'reason' => 'Je tente'])->assertForbidden();
     }
 
     public function test_regular_users_cannot_reach_the_switches(): void

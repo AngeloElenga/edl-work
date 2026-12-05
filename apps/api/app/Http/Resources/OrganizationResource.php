@@ -35,6 +35,7 @@ class OrganizationResource extends JsonResource
             'phone' => $this->phone,
             'website' => $this->website,
             'location' => [
+                'city' => $this->city?->name ?? $this->locality,
                 'commune' => $this->commune?->name,
                 'quartier' => $this->quartier?->name ?? $this->quartier_name,
                 'address' => $this->address,

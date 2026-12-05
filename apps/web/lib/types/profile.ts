@@ -8,6 +8,8 @@ export type Experience = {
   id: number
   position: string
   company_name: string
+  city_id: number | null
+  city: string | null
   commune: string | null
   commune_id: number | null
   location: string | null
@@ -49,7 +51,7 @@ export type Profile = {
   bio: string | null
   avatar_url: string | null
   birth_date: string | null
-  location: { commune_id: number | null; commune: string | null; quartier_id: number | null; quartier: string | null; latitude: number | null; longitude: number | null }
+  location: { city_id: number | null; city: string | null; locality: string | null; commune_id: number | null; commune: string | null; quartier_id: number | null; quartier: string | null; latitude: number | null; longitude: number | null }
   availability: string | null
   availability_label: string | null
   languages: string[]
@@ -73,7 +75,7 @@ export type Interview = {
   scheduled_at: string | null
   duration_minutes: number
   slots: { id: number; starts_at: string }[]
-  location: { address: string | null; commune: string | null; latitude: number | null; longitude: number | null }
+  location: { address: string | null; commune: string | null; city: string | null; latitude: number | null; longitude: number | null }
   video_link: string | null
   instructions: string | null
   candidate_message: string | null

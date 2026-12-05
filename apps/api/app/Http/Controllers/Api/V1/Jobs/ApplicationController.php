@@ -82,7 +82,7 @@ class ApplicationController extends Controller
     {
         $jobs = $request->user()->savedJobs()
             ->where('status', JobStatus::Published->value)
-            ->with(['organization', 'category', 'commune', 'quartier', 'skills'])
+            ->with(['organization', 'category', 'city', 'commune', 'quartier', 'skills'])
             ->latest('saved_jobs.created_at')
             ->get();
 

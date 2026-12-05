@@ -9,6 +9,7 @@ import { BackLink, Section } from '@/components/espace/ui'
 import { formatDateTime } from '@/lib/format'
 import { serverData } from '@/lib/server/api'
 import type { Interview } from '@/lib/types/profile'
+import { placeLabel } from '@/lib/geo'
 
 export const metadata: Metadata = { title: 'Détails de l’entretien' }
 
@@ -17,10 +18,10 @@ export default async function InterviewPage({ params }: { params: Promise<{ id: 
   const interview = (await serverData<Interview[]>('/me/interviews'))?.find((item) => item.id === id)
   if (!interview) notFound()
 
-  const place = [interview.location.address, interview.location.commune].filter(Boolean).join(', ')
+  const place = placeLabel(interview.location, { address: true })
   const mapUrl = interview.location.latitude !== null && interview.location.longitude !== null
     ? `https://www.google.com/maps/dir/?api=1&destination=${interview.location.latitude},${interview.location.longitude}`
-    : place ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${place}, Kinshasa`)}` : null
+    : place ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${place}, RDC`)}` : null
   const showQr = interview.status === 'confirmed' && interview.type === 'in_person' && !interview.checked_in_at
 
   return (

@@ -6,6 +6,7 @@ use App\Enums\JobStatus;
 use App\Enums\OrganizationRole;
 use App\Exceptions\ApiException;
 use App\Http\Controllers\Controller;
+use App\Services\Moderation\JobReviewService;
 use App\Http\Requests\JobOfferRequest;
 use App\Http\Resources\JobOfferManageResource;
 use App\Http\Responses\ApiResponse;
@@ -18,6 +19,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Throwable;
 
 /**
  * Gestion des offres par l'équipe de recrutement d'une organisation.
@@ -25,7 +27,7 @@ use Illuminate\Validation\Rule;
  */
 class JobManageController extends Controller
 {
-    private const RELATIONS = ['organization', 'category', 'commune', 'quartier', 'skills'];
+    private const RELATIONS = ['organization', 'category', 'city', 'commune', 'quartier', 'skills'];
 
     public function index(Request $request, Organization $organization): JsonResponse
     {
@@ -86,6 +88,10 @@ class JobManageController extends Controller
             }
         });
 
+        if ($job->status === JobStatus::Published) {
+            $this->scheduleReview($job);
+        }
+
         return ApiResponse::success(new JobOfferManageResource($job->fresh(self::RELATIONS)), 'Offre mise à jour.');
     }
 
@@ -103,6 +109,7 @@ class JobManageController extends Controller
 
         $job->forceFill(['status' => JobStatus::Published, 'published_at' => $job->published_at ?? now(), 'closed_at' => null])->save();
         $audit->log('job.published', $job);
+        $this->scheduleReview($job);
 
         return ApiResponse::success(new JobOfferManageResource($job->fresh(self::RELATIONS)), 'Offre publiée.');
     }
@@ -147,5 +154,34 @@ class JobManageController extends Controller
         }
 
         $job->skills()->sync($sync);
+    }
+
+    /** Examen de modération (règles + IA) après la réponse : l'éditeur n'attend pas l'IA. */
+    /**
+     * Examen après l'envoi de la réponse (l'appel à l'IA ne fait pas attendre le recruteur).
+     * Exécuté une seule fois : une vérification humaine faite ensuite n'est jamais écrasée.
+     */
+    private function scheduleReview(JobOffer $job): void
+    {
+        $id = $job->id;
+        $done = false;
+
+        app()->terminating(function () use ($id, &$done) {
+            if ($done) {
+                return;
+            }
+            $done = true;
+
+            $job = JobOffer::find($id);
+            if ($job === null) {
+                return;
+            }
+
+            try {
+                app(JobReviewService::class)->review($job);
+            } catch (Throwable $e) {
+                report($e);
+            }
+        });
     }
 }

@@ -3,10 +3,11 @@ import { ArrowUpRight, BadgeCheck, BriefcaseBusiness, MapPin } from 'lucide-reac
 import { formatRelative, formatSalary, initials } from '@/lib/format'
 import { mediaUrl } from '@/lib/media'
 import type { Job } from '@/lib/types/jobs'
+import { placeLabel } from '@/lib/geo'
 
 export function JobCard({ job }: { job: Job }) {
   const salary = formatSalary(job.salary)
-  const place = [job.location.quartier, job.location.commune].filter(Boolean).join(', ') || 'Kinshasa'
+  const place = placeLabel(job.location) || (job.workplace_type === 'remote' ? 'Télétravail' : 'Lieu non précisé')
 
   return (
     <article className="group flex h-full flex-col rounded-xl border border-border bg-card p-5 transition-all hover:-translate-y-1 hover:shadow-lg hover:shadow-primary/5">

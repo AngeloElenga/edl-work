@@ -77,6 +77,7 @@ class ReportAdminController extends Controller
                 $subject instanceof User => ['type' => 'user', 'id' => $subject->public_id, 'label' => $subject->full_name.' ('.$subject->edl_id.')'],
                 $subject instanceof Organization => ['type' => 'organization', 'id' => $subject->public_id, 'label' => $subject->name],
                 $subject instanceof JobOffer => ['type' => 'job', 'id' => $subject->public_id, 'label' => $subject->title],
+                $subject instanceof \App\Models\Course => ['type' => 'course', 'id' => $subject->public_id, 'label' => $subject->title, 'slug' => $subject->slug],
                 default => null,
             },
             'open_reports_on_subject' => Report::where('subject_type', $report->subject_type)->where('subject_id', $report->subject_id)->where('status', 'open')->count(),

@@ -8,19 +8,23 @@ import { Alert } from '@/components/ui/alert'
 import { Field, fieldProps } from '@/components/ui/field'
 import { Input, Select, Textarea } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
+import { useSession } from '@/components/providers/session-provider'
+import { JobDraftAssistant, type JobDraft } from './job-draft-assistant'
 import { useAction } from '@/hooks/use-action'
 import { api } from '@/lib/api/client'
 import { CONTRACT_TYPES, EDUCATION_LEVELS, SALARY_PERIODS, WORKPLACE_TYPES, WORK_SCHEDULES } from '@/lib/jobs'
-import type { Commune, JobCategory } from '@/lib/types/jobs'
+import { LocationFields, locationFrom, locationPayload } from '@/components/geo/location-fields'
+import type { City, JobCategory } from '@/lib/types/jobs'
 import type { ManagedJob } from '@/lib/types/recruitment'
 
 const card = 'rounded-xl border border-border bg-card p-5 sm:p-6'
 
-type Props = { organizationId: string; job?: ManagedJob; categories: JobCategory[]; communes: Commune[] }
+type Props = { organizationId: string; job?: ManagedJob; categories: JobCategory[]; cities: City[] }
 
 /** Création (brouillon) ou modification d'une offre. La publication se fait ensuite, en un clic. */
-export function JobForm({ organizationId, job, categories, communes }: Props) {
+export function JobForm({ organizationId, job, categories, cities }: Props) {
   const router = useRouter()
+  const { enabled } = useSession()
   const { pending, error, run } = useAction()
   const [saved, setSaved] = React.useState(false)
   const [form, setForm] = React.useState({
@@ -40,7 +44,6 @@ export function JobForm({ organizationId, job, categories, communes }: Props) {
     salary_max: job?.salary_internal.max != null ? String(job.salary_internal.max) : '',
     salary_currency: job?.salary_internal.currency ?? 'USD',
     salary_period: job?.salary_internal.period ?? 'month',
-    commune_id: job?.commune_id ? String(job.commune_id) : '',
     address: job?.location.address ?? '',
     application_deadline: job?.application_deadline ?? '',
   })
@@ -52,6 +55,22 @@ export function JobForm({ organizationId, job, categories, communes }: Props) {
     job?.location.latitude != null && job.location.longitude != null ? { latitude: job.location.latitude, longitude: job.location.longitude } : null,
   )
   const [geoMessage, setGeoMessage] = React.useState<string | null>(null)
+
+  /** Proposition de l'assistant : remplit les champs, que le recruteur relit avant d'enregistrer. */
+  const applyDraft = (draft: JobDraft) => {
+    setSaved(false)
+    setForm((current) => ({
+      ...current,
+      description: draft.description || current.description,
+      missions: draft.missions || current.missions,
+      requirements: draft.requirements || current.requirements,
+      education_level: draft.education_level ?? current.education_level,
+      experience_min_years: draft.experience_min_years != null ? String(draft.experience_min_years) : current.experience_min_years,
+    }))
+    if (draft.skills.length) setSkills(draft.skills)
+  }
+
+  const [location, setLocation] = React.useState(() => locationFrom(job ?? {}))
 
   const set = (name: keyof typeof form) => (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
     setSaved(false)
@@ -95,7 +114,7 @@ export function JobForm({ organizationId, job, categories, communes }: Props) {
       salary_currency: hasSalary ? form.salary_currency : null,
       salary_period: hasSalary ? form.salary_period : null,
       salary_visible: salaryVisible,
-      commune_id: form.commune_id ? Number(form.commune_id) : null,
+      ...locationPayload(location),
       address: form.address || null,
       latitude: position?.latitude ?? null,
       longitude: position?.longitude ?? null,
@@ -146,6 +165,10 @@ export function JobForm({ organizationId, job, categories, communes }: Props) {
           <Field label="Date limite de candidature" htmlFor="application_deadline" error={err('application_deadline')}><Input {...fieldProps('application_deadline', err('application_deadline'))} type="date" value={form.application_deadline} onChange={set('application_deadline')} /></Field>
         </div>
       </section>
+
+      {enabled('ai_job_writing') && (
+        <JobDraftAssistant organizationId={organizationId} title={form.title} contractType={form.contract_type} workplaceType={form.workplace_type} onDraft={applyDraft} />
+      )}
 
       <section className={card}>
         <h2 className="text-lg font-bold">Description</h2>
@@ -200,13 +223,9 @@ export function JobForm({ organizationId, job, categories, communes }: Props) {
 
       <section className={card}>
         <h2 className="text-lg font-bold">Lieu</h2>
+        {form.workplace_type === 'remote' && <p className="mt-1 text-sm text-muted-foreground">Poste en télétravail : le lieu est facultatif, l’offre est proposée dans toutes les villes.</p>}
         <div className="mt-5 grid gap-4 sm:grid-cols-2">
-          <Field label="Commune" htmlFor="commune_id" error={err('commune_id')}>
-            <Select {...fieldProps('commune_id', err('commune_id'))} value={form.commune_id} onChange={set('commune_id')}>
-              <option value="">Choisir une commune</option>
-              {communes.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-            </Select>
-          </Field>
+          <LocationFields value={location} onChange={(value) => { setSaved(false); setLocation(value) }} cities={cities} error={err} required={form.workplace_type !== 'remote'} />
           <Field label="Adresse" htmlFor="address" error={err('address')}><Input {...fieldProps('address', err('address'))} value={form.address} onChange={set('address')} maxLength={255} /></Field>
         </div>
         <div className="mt-4 flex flex-wrap items-center gap-2 text-sm">

@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { BadgeCheck, BriefcaseBusiness, CalendarDays, FileText, Flag, UsersRound } from 'lucide-react'
+import { BadgeCheck, BriefcaseBusiness, CalendarDays, FileText, Flag, UsersRound, GraduationCap } from 'lucide-react'
 import { PageHeader } from '@/components/espace/page-header'
 import { Alert } from '@/components/ui/alert'
 import { formatDateTime } from '@/lib/format'
@@ -19,6 +19,7 @@ export default async function AdminDashboardPage() {
     { title: 'Offres publiées', icon: BriefcaseBusiness, href: '/emplois', main: data.jobs.published, lines: [`${data.jobs.published_this_week} publiées cette semaine`, `${data.jobs.suspended} suspendues`] },
     { title: 'Candidatures', icon: FileText, main: data.applications.total, lines: [`${data.applications.this_week} cette semaine`, `${data.applications.hired} recrutements`, `Taux d’aboutissement : ${data.applications.success_rate} %`] },
     { title: 'Entretiens', icon: CalendarDays, main: data.interviews.upcoming, lines: ['à venir', `${data.interviews.completed} effectués`, `${data.interviews.no_show} absences`] },
+    { title: 'Formations publiées', icon: GraduationCap, href: '/admin/formations', main: data.trainings.published, lines: [`${data.trainings.enrollments} inscriptions (${data.trainings.enrollments_this_week} cette semaine)`, `${data.trainings.completed} formations terminées`, `${data.trainings.certificates} attestations valides`, `${data.trainings.suspended} suspendues`] },
     { title: 'Signalements ouverts', icon: Flag, href: '/admin/signalements', main: data.moderation.open_reports, lines: ['à traiter'] },
   ]
 

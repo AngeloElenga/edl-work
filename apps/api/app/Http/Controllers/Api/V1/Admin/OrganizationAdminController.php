@@ -26,7 +26,7 @@ class OrganizationAdminController extends Controller
 
         $organizations = Organization::query()
             ->where('verification_status', $status)
-            ->with(['commune', 'quartier'])
+            ->with(['city', 'commune', 'quartier'])
             ->orderBy('verification_requested_at')
             ->paginate(20);
 
@@ -36,7 +36,7 @@ class OrganizationAdminController extends Controller
     public function show(Request $request, Organization $organization): JsonResponse
     {
         return ApiResponse::success([
-            'organization' => new OrganizationDetailResource($organization->load(['commune', 'quartier']), $request->user()),
+            'organization' => new OrganizationDetailResource($organization->load(['city', 'commune', 'quartier']), $request->user()),
             'documents' => OrganizationDocumentResource::collection($organization->documents()->latest('id')->get()),
         ]);
     }

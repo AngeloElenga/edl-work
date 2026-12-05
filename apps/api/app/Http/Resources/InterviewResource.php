@@ -26,6 +26,7 @@ class InterviewResource extends JsonResource
             'location' => [
                 'address' => $this->location,
                 'commune' => $this->commune?->name,
+                'city' => $this->commune?->city?->name,
                 'latitude' => $this->latitude,
                 'longitude' => $this->longitude,
             ],

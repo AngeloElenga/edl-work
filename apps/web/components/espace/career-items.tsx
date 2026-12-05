@@ -1,9 +1,10 @@
 import { BadgeCheck, BriefcaseBusiness, GraduationCap } from 'lucide-react'
 import { period } from '@/lib/profile'
 import type { Education, Experience } from '@/lib/types/profile'
+import { placeLabel } from '@/lib/geo'
 
 export function ExperienceItem({ experience, children }: { experience: Experience; children?: React.ReactNode }) {
-  const place = [experience.company_name, experience.commune ?? experience.location].filter(Boolean).join(' · ')
+  const place = [experience.company_name, placeLabel({ commune: experience.commune, city: experience.city }) || experience.location].filter(Boolean).join(' · ')
   return (
     <div className="flex gap-4">
       <span className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-secondary text-primary"><BriefcaseBusiness size={19} /></span>

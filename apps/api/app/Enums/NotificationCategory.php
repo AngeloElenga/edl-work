@@ -10,6 +10,7 @@ enum NotificationCategory: string
 {
     case Applications = 'applications';
     case Interviews = 'interviews';
+    case Trainings = 'trainings';
     case Organizations = 'organizations';
     case Security = 'security';
     case News = 'news';
@@ -19,6 +20,7 @@ enum NotificationCategory: string
         return match ($this) {
             self::Applications => 'Candidatures',
             self::Interviews => 'Entretiens',
+            self::Trainings => 'Formations (inscriptions, séances, attestations)',
             self::Organizations => 'Mes organisations (invitations, vérification)',
             self::Security => 'Sécurité du compte',
             self::News => 'Actualités et offres de la plateforme',
@@ -37,7 +39,7 @@ enum NotificationCategory: string
         return match ($this) {
             self::News => false,
             self::Applications, self::Organizations => $channel === 'mail',
-            self::Interviews, self::Security => true,
+            self::Interviews, self::Trainings, self::Security => true,
         };
     }
 }

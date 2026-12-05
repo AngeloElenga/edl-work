@@ -24,10 +24,11 @@ return [
     'avatar_upload' => ['default' => 'on', 'module' => 'comptes', 'label' => 'Photo de profil'],
 
     // --- Modules de la plateforme ---
-    'jobs' => ['default' => 'on', 'module' => 'emploi', 'label' => 'EDL Jobs : offres et candidatures'],
+    'jobs' => ['default' => 'on', 'module' => 'emploi', 'label' => 'Emplois : offres et candidatures'],
     'interview_qr_checkin' => ['default' => 'on', 'module' => 'emploi', 'label' => 'Check-in d’entretien par QR code'],
-    'skills' => ['default' => 'off', 'module' => 'formation', 'label' => 'EDL Skills : formations'],
-    'services' => ['default' => 'off', 'module' => 'prestations', 'label' => 'EDL Services : missions et devis'],
+    'trainings' => ['default' => 'off', 'module' => 'formation', 'label' => 'Formations : catalogue, cours, séances, attestations'],
+    'training_qr_attendance' => ['default' => 'on', 'module' => 'formation', 'label' => 'Présence aux séances par QR code'],
+    'services' => ['default' => 'off', 'module' => 'prestations', 'label' => 'Services : missions et devis'],
     'passport' => ['default' => 'off', 'module' => 'identité', 'label' => 'Passeport professionnel et CV intelligent'],
     'network' => ['default' => 'off', 'module' => 'réseau', 'label' => 'Réseau professionnel (publications, abonnements)'],
     'payments' => ['default' => 'off', 'module' => 'finances', 'label' => 'Paiements Mobile Money'],
@@ -45,7 +46,9 @@ return [
     'ai_cv_parsing' => ['default' => 'off', 'module' => 'ia', 'label' => 'IA : lecture automatique des CV'],
     'ai_job_writing' => ['default' => 'off', 'module' => 'ia', 'label' => 'IA : aide à la rédaction des offres'],
     'ai_matching' => ['default' => 'off', 'module' => 'ia', 'label' => 'IA : correspondance candidats ↔ offres expliquée'],
+    'ai_application_summary' => ['default' => 'off', 'module' => 'ia', 'label' => 'IA : résumé des candidatures pour le recruteur'],
     'ai_moderation' => ['default' => 'off', 'module' => 'ia', 'label' => 'IA : aide à la modération'],
+    'ai_course_assistant' => ['default' => 'off', 'module' => 'ia', 'label' => 'IA : aide à la création de quiz'],
     'ai_assistant' => ['default' => 'off', 'module' => 'ia', 'label' => 'IA : assistant de support'],
 
     // --- Canaux de notification ---

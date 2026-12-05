@@ -9,14 +9,15 @@ import { api } from '@/lib/api/client'
  * QR de présence à montrer à l'accueil le jour de l'entretien.
  * Il n'est valable que deux minutes : il se renouvelle tout seul tant que la page est ouverte.
  */
-export function CheckInQr({ interviewId }: { interviewId: string }) {
+export function CheckInQr({ interviewId, url }: { interviewId?: string; url?: string }) {
+  const endpoint = url ?? `/me/interviews/${interviewId}/qr`
   const [svg, setSvg] = React.useState<string | null>(null)
   const [error, setError] = React.useState<string | null>(null)
   const [expiresIn, setExpiresIn] = React.useState(0)
 
   const load = React.useCallback(async () => {
     try {
-      const body = await api.get<{ data: { token: string; expires_in: number } }>(`/me/interviews/${interviewId}/qr`)
+      const body = await api.get<{ data: { token: string; expires_in: number } }>(endpoint)
       setSvg(await QRCode.toString(body.data.token, { type: 'svg', margin: 1, width: 240, errorCorrectionLevel: 'M' }))
       setExpiresIn(body.data.expires_in)
       setError(null)
@@ -24,7 +25,7 @@ export function CheckInQr({ interviewId }: { interviewId: string }) {
       setSvg(null)
       setError(caught instanceof Error ? caught.message : 'QR indisponible.')
     }
-  }, [interviewId])
+  }, [endpoint])
 
   React.useEffect(() => { load() }, [load])
 

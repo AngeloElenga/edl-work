@@ -21,6 +21,8 @@ return new class extends Migration
             $table->date('birth_date')->nullable();
 
             // Localisation (Module H) : commune/quartier, ou saisie manuelle si le quartier n'est pas listé.
+            $table->foreignId('city_id')->nullable()->constrained()->nullOnDelete();
+            $table->string('locality', 150)->nullable();
             $table->foreignId('commune_id')->nullable()->constrained()->nullOnDelete();
             $table->foreignId('quartier_id')->nullable()->constrained()->nullOnDelete();
             $table->string('quartier_name', 150)->nullable();
@@ -61,6 +63,7 @@ return new class extends Migration
             $table->foreignId('user_id')->constrained()->cascadeOnDelete();
             $table->string('position', 150);
             $table->string('company_name', 150);
+            $table->foreignId('city_id')->nullable()->constrained()->nullOnDelete();
             $table->foreignId('commune_id')->nullable()->constrained()->nullOnDelete();
             $table->string('location', 150)->nullable();
             $table->string('employment_type', 30)->nullable();

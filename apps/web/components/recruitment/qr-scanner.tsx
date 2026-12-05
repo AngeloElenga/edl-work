@@ -7,7 +7,7 @@ import { primaryButton } from '@/components/espace/ui'
 import { api, ApiError } from '@/lib/api/client'
 import type { ManagedInterview } from '@/lib/types/recruitment'
 
-type Result = { ok: true; interview: ManagedInterview } | { ok: false; message: string }
+type Result = { ok: true; title: string; detail: string } | { ok: false; message: string }
 
 type Detector = { detect: (source: CanvasImageSource) => Promise<{ rawValue: string }[]> }
 declare global {
@@ -18,7 +18,7 @@ declare global {
  * Scanne le QR de présence du candidat avec la caméra.
  * Utilise le détecteur du navigateur quand il existe (Chrome Android), sinon jsQR (iPhone…).
  */
-export function QrScanner() {
+export function QrScanner({ mode = 'interview' }: { mode?: 'interview' | 'session' }) {
   const video = React.useRef<HTMLVideoElement>(null)
   const canvas = React.useRef<HTMLCanvasElement>(null)
   const busy = React.useRef(false)
@@ -29,13 +29,18 @@ export function QrScanner() {
   const checkIn = React.useCallback(async (token: string) => {
     busy.current = true
     try {
-      const body = await api.post<{ data: ManagedInterview }>('/manage/interviews/check-in', { token })
-      setResult({ ok: true, interview: body.data })
+      if (mode === 'session') {
+        const body = await api.post<{ data: { full_name: string; edl_id: string } }>('/manage/sessions/check-in', { token })
+        setResult({ ok: true, title: `${body.data.full_name} est présent(e).`, detail: body.data.edl_id })
+      } else {
+        const body = await api.post<{ data: ManagedInterview }>('/manage/interviews/check-in', { token })
+        setResult({ ok: true, title: `${body.data.candidate.full_name} est arrivé(e).`, detail: body.data.job.title })
+      }
     } catch (caught) {
       setResult({ ok: false, message: caught instanceof ApiError ? caught.message : 'QR illisible.' })
     }
     window.setTimeout(() => { busy.current = false }, 3000)
-  }, [])
+  }, [mode])
 
   React.useEffect(() => {
     if (!active) return
@@ -112,7 +117,7 @@ export function QrScanner() {
         <div role="status" className={`mt-4 flex items-start gap-3 rounded-xl border p-4 ${result.ok ? 'border-emerald-600/25 bg-emerald-50 text-emerald-900 dark:bg-emerald-500/10 dark:text-emerald-200' : 'border-destructive/25 bg-destructive/5 text-destructive'}`}>
           {result.ok ? <CheckCircle2 className="mt-0.5 shrink-0" /> : <XCircle className="mt-0.5 shrink-0" />}
           <div className="text-sm">
-            {result.ok ? <><p className="font-bold">{result.interview.candidate.full_name} est arrivé(e).</p><p>{result.interview.job.title}</p></> : <p className="font-semibold">{result.message}</p>}
+            {result.ok ? <><p className="font-bold">{result.title}</p><p>{result.detail}</p></> : <p className="font-semibold">{result.message}</p>}
           </div>
         </div>
       )}

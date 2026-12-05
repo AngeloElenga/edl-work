@@ -49,8 +49,11 @@ return new class extends Migration
             $table->unsignedSmallInteger('positions_count')->default(1);
             $table->json('questions')->nullable();
 
+            $table->foreignId('city_id')->nullable()->constrained()->nullOnDelete();
+            $table->string('locality', 150)->nullable();
             $table->foreignId('commune_id')->nullable()->constrained()->nullOnDelete();
             $table->foreignId('quartier_id')->nullable()->constrained()->nullOnDelete();
+            $table->string('quartier_name', 150)->nullable();
             $table->string('address', 255)->nullable();
             $table->decimal('latitude', 10, 7)->nullable();
             $table->decimal('longitude', 10, 7)->nullable();

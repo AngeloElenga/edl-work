@@ -5,25 +5,26 @@ import { Pagination } from '@/components/common/pagination'
 import { OrganizationCard } from '@/components/organizations/organization-card'
 import { Alert } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { Input, Select } from '@/components/ui/input'
+import { Input, Select, inputClass } from '@/components/ui/input'
 import { SECTORS } from '@/lib/organizations'
 import { serverApi, serverData } from '@/lib/server/api'
 import type { Paginated } from '@/lib/types/api'
-import type { Commune } from '@/lib/types/jobs'
+import { CitySelect } from '@/components/jobs/job-filters'
+import type { City } from '@/lib/types/jobs'
 import type { Organization } from '@/lib/types/user'
 
 export const metadata: Metadata = { title: 'Entreprises', description: 'Annuaire des entreprises et organismes de formation présents sur la plateforme.' }
 
-const KEYS = ['q', 'sector', 'commune_id', 'type', 'verified', 'page'] as const
+const KEYS = ['q', 'sector', 'city_id', 'commune_id', 'type', 'verified', 'page'] as const
 
 export default async function OrganizationsPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const raw = await searchParams
   const params = new URLSearchParams()
   for (const key of KEYS) if (raw[key]) params.set(key, raw[key]!)
 
-  const [results, communes] = await Promise.all([
+  const [results, cities] = await Promise.all([
     serverApi<Paginated<Organization>>(`/organizations?${params}`, { auth: false, revalidate: 60 }),
-    serverData<Commune[]>('/geo/communes', { auth: false, revalidate: 86400 }),
+    serverData<City[]>('/geo/cities', { auth: false, revalidate: 3600 }),
   ])
 
   const pageHref = (page: number) => {
@@ -45,10 +46,7 @@ export default async function OrganizationsPage({ searchParams }: { searchParams
               <option value="">Tous les secteurs</option>
               {Object.entries(SECTORS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </Select>
-            <Select name="commune_id" defaultValue={raw.commune_id ?? ''} aria-label="Commune">
-              <option value="">Tout Kinshasa</option>
-              {(communes ?? []).map((commune) => <option key={commune.id} value={commune.id}>{commune.name}</option>)}
-            </Select>
+            <CitySelect name="city_id" cities={cities ?? []} defaultValue={raw.city_id ?? ''} aria-label="Ville" className={inputClass} />
             <Select name="type" defaultValue={raw.type ?? ''} aria-label="Type">
               <option value="">Tous les types</option>
               <option value="company">Entreprises</option>

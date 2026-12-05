@@ -57,8 +57,9 @@ class JobOfferResource extends JsonResource
             ], $this->questions ?? [], array_keys($this->questions ?? []))),
             'skills' => $this->skills->map(fn ($skill) => ['name' => $skill->name, 'required' => (bool) $skill->pivot->required])->values(),
             'location' => [
+                'city' => $this->city?->name ?? $this->locality,
                 'commune' => $this->commune?->name,
-                'quartier' => $this->quartier?->name,
+                'quartier' => $this->quartier?->name ?? $this->quartier_name,
                 'address' => $this->address,
                 'latitude' => $this->latitude,
                 'longitude' => $this->longitude,

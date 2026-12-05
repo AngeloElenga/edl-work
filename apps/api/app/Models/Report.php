@@ -15,6 +15,7 @@ class Report extends Model
         'user' => User::class,
         'organization' => Organization::class,
         'job' => JobOffer::class,
+        'course' => Course::class,
     ];
 
     protected $fillable = ['reporter_id', 'subject_type', 'subject_id', 'reason', 'description'];

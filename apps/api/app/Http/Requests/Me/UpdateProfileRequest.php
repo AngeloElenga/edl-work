@@ -4,13 +4,15 @@ namespace App\Http\Requests\Me;
 
 use App\Enums\Availability;
 use App\Enums\Visibility;
-use App\Models\Quartier;
+use App\Http\Requests\Concerns\ValidatesLocation;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
 class UpdateProfileRequest extends FormRequest
 {
+    use ValidatesLocation;
+
     public function rules(): array
     {
         return [
@@ -22,9 +24,7 @@ class UpdateProfileRequest extends FormRequest
             'bio' => ['sometimes', 'nullable', 'string', 'max:2000'],
             'birth_date' => ['sometimes', 'nullable', 'date', 'before:-14 years', 'after:1900-01-01'],
 
-            'commune_id' => ['sometimes', 'nullable', 'integer', 'exists:communes,id'],
-            'quartier_id' => ['sometimes', 'nullable', 'integer', 'exists:quartiers,id'],
-            'quartier_name' => ['sometimes', 'nullable', 'string', 'max:150'],
+            ...$this->locationRules(),
             // Sans « sometimes » : si l'une est envoyée, l'autre devient obligatoire.
             'latitude' => ['nullable', 'numeric', 'between:-90,90', 'required_with:longitude'],
             'longitude' => ['nullable', 'numeric', 'between:-180,180', 'required_with:latitude'],
@@ -59,14 +59,7 @@ class UpdateProfileRequest extends FormRequest
                     $validator->errors()->add('visibility', 'Groupe de visibilité inconnu : '.implode(', ', $unknown).'.');
                 }
 
-                if ($this->filled('quartier_id')) {
-                    $communeId = $this->input('commune_id', $this->user()->profile?->commune_id);
-                    $quartier = Quartier::find($this->integer('quartier_id'));
-
-                    if ($quartier && (int) $quartier->commune_id !== (int) $communeId) {
-                        $validator->errors()->add('quartier_id', 'Ce quartier n’appartient pas à la commune choisie.');
-                    }
-                }
+                $this->checkLocation($validator, $this->user()->profile);
             },
         ];
     }

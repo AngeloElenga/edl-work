@@ -1,0 +1,1831 @@
+diff --git a/app/(site)/emplois/[slug]/page.tsx b/app/(site)/emplois/[slug]/page.tsx
+index 631f275..a32d031 100644
+--- a/app/(site)/emplois/[slug]/page.tsx
++++ b/app/(site)/emplois/[slug]/page.tsx
+@@ -8,6 +8,7 @@ import { MatchCard } from '@/components/jobs/match-card'
+ import { formatDate, formatRelative, formatSalary } from '@/lib/format'
+ import { serverData } from '@/lib/server/api'
+ import type { Job } from '@/lib/types/jobs'
++import { placeLabel } from '@/lib/geo'
+ 
+ type Props = { params: Promise<{ slug: string }> }
+ 
+@@ -33,7 +34,7 @@ export default async function JobPage({ params }: Props) {
+   if (!job) notFound()
+ 
+   const salary = formatSalary(job.salary)
+-  const place = [job.location.address, job.location.quartier, job.location.commune].filter(Boolean).join(', ') || 'Kinshasa'
++  const place = placeLabel(job.location, { address: true }) || (job.workplace_type === 'remote' ? 'Télétravail' : 'Lieu non précisé')
+ 
+   return (
+     <div className="container-site py-12">
+diff --git a/app/(site)/emplois/page.tsx b/app/(site)/emplois/page.tsx
+index 942a6ed..7a13290 100644
+--- a/app/(site)/emplois/page.tsx
++++ b/app/(site)/emplois/page.tsx
+@@ -10,9 +10,9 @@ import { JOB_FILTER_KEYS, jobQuery, type JobFilters as Filters } from '@/lib/job
+ import { serverApi, serverData } from '@/lib/server/api'
+ import { getFeatures } from '@/lib/server/session'
+ import type { Paginated } from '@/lib/types/api'
+-import type { Commune, Job, JobCategory } from '@/lib/types/jobs'
++import type { City, Commune, Job, JobCategory } from '@/lib/types/jobs'
+ 
+-export const metadata: Metadata = { title: 'Emplois', description: 'Offres d’emploi et de stage à Kinshasa, publiées par des entreprises vérifiées.' }
++export const metadata: Metadata = { title: 'Emplois', description: 'Offres d’emploi et de stage dans toute la RDC, publiées par des entreprises vérifiées.' }
+ 
+ export default async function JobsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+   const features = await getFeatures()
+@@ -26,10 +26,11 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
+   }
+ 
+   const map = features.geo_maps === true && filters.vue === 'carte'
+-  const [results, categories, communes] = await Promise.all([
++  const [results, categories, cities, communes] = await Promise.all([
+     serverApi<Paginated<Job>>(`/jobs?${jobQuery(filters, { vue: undefined })}&per_page=${map ? 50 : 21}`),
+     serverData<JobCategory[]>('/job-categories', { auth: false, revalidate: 3600 }),
+-    serverData<Commune[]>('/geo/communes', { auth: false, revalidate: 86400 }),
++    serverData<City[]>('/geo/cities', { auth: false, revalidate: 3600 }),
++    filters.city_id ? serverData<Commune[]>(`/geo/communes?city_id=${encodeURIComponent(filters.city_id)}`, { auth: false, revalidate: 3600 }) : Promise.resolve([] as Commune[]),
+   ])
+   const total = results?.meta.total ?? 0
+ 
+@@ -40,7 +41,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
+           <p className="text-xs font-bold tracking-[.15em] text-primary">EMPLOIS</p>
+           <h1 className="mt-3 text-4xl font-bold tracking-tight">Trouvez votre prochaine opportunité.</h1>
+           <p className="mt-3 text-muted-foreground">Explorez les possibilités et donnez un nouvel élan à votre carrière.</p>
+-          <JobSearchForm filters={filters} communes={communes ?? []} />
++          <JobSearchForm filters={filters} cities={cities ?? []} />
+         </div>
+       </section>
+       <section className="container-site py-12">
+@@ -52,7 +53,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
+           <p className="text-sm text-muted-foreground">{total} résultat{total > 1 ? 's' : ''}</p>
+         </div>
+         <div className="mt-6 flex flex-wrap items-start justify-between gap-3">
+-          <JobFilters filters={filters} categories={categories ?? []} />
++          <JobFilters filters={filters} categories={categories ?? []} communes={communes ?? []} />
+           {features.geo_maps && (
+             <nav aria-label="Affichage" className="flex gap-1 rounded-lg bg-muted p-1">
+               <Link href={`/emplois?${jobQuery(filters, { vue: undefined, page: undefined })}`} aria-current={!map ? 'page' : undefined} className="flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-semibold text-muted-foreground aria-[current=page]:bg-card aria-[current=page]:text-primary aria-[current=page]:shadow-sm"><List size={15} />Liste</Link>
+diff --git a/app/(site)/entreprises/[slug]/page.tsx b/app/(site)/entreprises/[slug]/page.tsx
+index 76ae4cc..6956ed7 100644
+--- a/app/(site)/entreprises/[slug]/page.tsx
++++ b/app/(site)/entreprises/[slug]/page.tsx
+@@ -11,6 +11,7 @@ import { getFeatures } from '@/lib/server/session'
+ import type { Paginated } from '@/lib/types/api'
+ import type { Job } from '@/lib/types/jobs'
+ import type { Organization } from '@/lib/types/user'
++import { placeLabel } from '@/lib/geo'
+ 
+ type Props = { params: Promise<{ slug: string }> }
+ 
+@@ -31,7 +32,7 @@ export default async function OrganizationPage({ params }: Props) {
+     : null
+ 
+   const contacts = [
+-    { icon: MapPin, value: [organization.location.address, organization.location.quartier, organization.location.commune].filter(Boolean).join(', ') },
++    { icon: MapPin, value: placeLabel(organization.location, { address: true }) },
+     { icon: Phone, value: organization.phone, href: organization.phone ? `tel:${organization.phone}` : undefined },
+     { icon: Mail, value: organization.email, href: organization.email ? `mailto:${organization.email}` : undefined },
+     { icon: Globe, value: organization.website, href: organization.website ?? undefined },
+diff --git a/app/(site)/entreprises/page.tsx b/app/(site)/entreprises/page.tsx
+index eda6eae..bd3fe8f 100644
+--- a/app/(site)/entreprises/page.tsx
++++ b/app/(site)/entreprises/page.tsx
+@@ -5,25 +5,26 @@ import { Pagination } from '@/components/common/pagination'
+ import { OrganizationCard } from '@/components/organizations/organization-card'
+ import { Alert } from '@/components/ui/alert'
+ import { Button } from '@/components/ui/button'
+-import { Input, Select } from '@/components/ui/input'
++import { Input, Select, inputClass } from '@/components/ui/input'
+ import { SECTORS } from '@/lib/organizations'
+ import { serverApi, serverData } from '@/lib/server/api'
+ import type { Paginated } from '@/lib/types/api'
+-import type { Commune } from '@/lib/types/jobs'
++import { CitySelect } from '@/components/jobs/job-filters'
++import type { City } from '@/lib/types/jobs'
+ import type { Organization } from '@/lib/types/user'
+ 
+ export const metadata: Metadata = { title: 'Entreprises', description: 'Annuaire des entreprises et organismes de formation présents sur la plateforme.' }
+ 
+-const KEYS = ['q', 'sector', 'commune_id', 'type', 'verified', 'page'] as const
++const KEYS = ['q', 'sector', 'city_id', 'commune_id', 'type', 'verified', 'page'] as const
+ 
+ export default async function OrganizationsPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+   const raw = await searchParams
+   const params = new URLSearchParams()
+   for (const key of KEYS) if (raw[key]) params.set(key, raw[key]!)
+ 
+-  const [results, communes] = await Promise.all([
++  const [results, cities] = await Promise.all([
+     serverApi<Paginated<Organization>>(`/organizations?${params}`, { auth: false, revalidate: 60 }),
+-    serverData<Commune[]>('/geo/communes', { auth: false, revalidate: 86400 }),
++    serverData<City[]>('/geo/cities', { auth: false, revalidate: 3600 }),
+   ])
+ 
+   const pageHref = (page: number) => {
+@@ -45,10 +46,7 @@ export default async function OrganizationsPage({ searchParams }: { searchParams
+               <option value="">Tous les secteurs</option>
+               {Object.entries(SECTORS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+             </Select>
+-            <Select name="commune_id" defaultValue={raw.commune_id ?? ''} aria-label="Commune">
+-              <option value="">Tout Kinshasa</option>
+-              {(communes ?? []).map((commune) => <option key={commune.id} value={commune.id}>{commune.name}</option>)}
+-            </Select>
++            <CitySelect name="city_id" cities={cities ?? []} defaultValue={raw.city_id ?? ''} aria-label="Ville" className={inputClass} />
+             <Select name="type" defaultValue={raw.type ?? ''} aria-label="Type">
+               <option value="">Tous les types</option>
+               <option value="company">Entreprises</option>
+diff --git a/app/(site)/page.tsx b/app/(site)/page.tsx
+index d0ede4b..e6a3101 100644
+--- a/app/(site)/page.tsx
++++ b/app/(site)/page.tsx
+@@ -6,7 +6,8 @@ import { PREVIEW_COURSES } from '@/lib/discover'
+ import { serverApi, serverData } from '@/lib/server/api'
+ import { getCurrentUser, getFeatures } from '@/lib/server/session'
+ import type { Paginated } from '@/lib/types/api'
+-import type { Commune, Job } from '@/lib/types/jobs'
++import { CitySelect } from '@/components/jobs/job-filters'
++import type { City, Job } from '@/lib/types/jobs'
+ 
+ const pillars = [
+   { icon: BriefcaseBusiness, title: 'Trouvez un emploi', text: 'Des opportunités qui correspondent à vos ambitions.', href: '/emplois' },
+@@ -23,10 +24,10 @@ const steps = [
+ 
+ export default async function HomePage() {
+   const [features, user] = await Promise.all([getFeatures(), getCurrentUser()])
+-  const [latest, communes] = features.jobs
++  const [latest, cities] = features.jobs
+     ? await Promise.all([
+         serverApi<Paginated<Job>>('/jobs?per_page=3', { auth: false, revalidate: 60 }),
+-        serverData<Commune[]>('/geo/communes', { auth: false, revalidate: 86400 }),
++        serverData<City[]>('/geo/cities', { auth: false, revalidate: 3600 }),
+       ])
+     : [null, null]
+ 
+@@ -46,11 +47,8 @@ export default async function HomePage() {
+               </label>
+               <label className="flex min-w-0 items-center gap-2 border-t border-border px-3 sm:w-44 sm:border-l sm:border-t-0">
+                 <MapPin className="shrink-0 text-primary" size={19} />
+-                <span className="sr-only">Commune</span>
+-                <select name="commune_id" className="h-12 w-full bg-transparent text-sm text-muted-foreground outline-none">
+-                  <option value="">Tout Kinshasa</option>
+-                  {(communes ?? []).map((commune) => <option key={commune.id} value={commune.id}>{commune.name}</option>)}
+-                </select>
++                <span className="sr-only">Ville</span>
++                <CitySelect name="city_id" cities={cities ?? []} className="h-12 w-full bg-transparent text-sm text-muted-foreground outline-none" />
+               </label>
+               <button className="flex h-12 items-center justify-center gap-2 rounded-lg bg-primary px-6 text-sm font-bold text-primary-foreground hover:opacity-90">Rechercher <ArrowRight size={16} /></button>
+             </form>
+diff --git a/app/(site)/profils/[edlId]/page.tsx b/app/(site)/profils/[edlId]/page.tsx
+index 8676023..e2b4c2b 100644
+--- a/app/(site)/profils/[edlId]/page.tsx
++++ b/app/(site)/profils/[edlId]/page.tsx
+@@ -6,6 +6,7 @@ import { EducationItem, ExperienceItem } from '@/components/espace/career-items'
+ import { ReportProfile } from '@/components/common/report-profile'
+ import { serverData } from '@/lib/server/api'
+ import type { Education, Experience, Skill } from '@/lib/types/profile'
++import { placeLabel } from '@/lib/geo'
+ 
+ type PublicProfile = {
+   edl_id: string
+@@ -40,7 +41,7 @@ export default async function PublicProfilePage({ params }: Props) {
+   const profile = await getProfile((await params).edlId)
+   if (!profile) notFound()
+ 
+-  const place = [profile.location?.quartier, profile.location?.commune].filter(Boolean).join(', ')
++  const place = placeLabel(profile.location)
+ 
+   return (
+     <div className="container-site py-12">
+diff --git a/app/admin/geographie/[cityId]/page.tsx b/app/admin/geographie/[cityId]/page.tsx
+new file mode 100644
+index 0000000..f6f9030
+--- /dev/null
++++ b/app/admin/geographie/[cityId]/page.tsx
+@@ -0,0 +1,61 @@
++import type { Metadata } from 'next'
++import { notFound } from 'next/navigation'
++import { AddCommuneForm, QuartiersEditor } from '@/components/admin/geo-forms'
++import { PageHeader } from '@/components/espace/page-header'
++import { BackLink } from '@/components/espace/ui'
++import { serverData } from '@/lib/server/api'
++import type { City, Commune } from '@/lib/types/jobs'
++
++export const metadata: Metadata = { title: 'Communes et quartiers' }
++
++export default async function CityAdminPage({ params }: { params: Promise<{ cityId: string }> }) {
++  const { cityId } = await params
++  if (!/^\d+$/.test(cityId)) notFound()
++
++  const [cities, communes] = await Promise.all([
++    serverData<City[]>('/geo/cities', { auth: false }),
++    serverData<(Commune & { quartiers_count?: number })[]>(`/geo/communes?city_id=${cityId}`, { auth: false }),
++  ])
++  const city = cities?.find((item) => String(item.id) === cityId)
++  if (!city) notFound()
++
++  const byDistrict = new Map<string, typeof communes>()
++  for (const commune of communes ?? []) {
++    const key = commune.district ?? ''
++    byDistrict.set(key, [...(byDistrict.get(key) ?? []), commune])
++  }
++
++  return (
++    <div className="max-w-4xl">
++      <BackLink href="/admin/geographie">Toutes les villes</BackLink>
++      <div className="mt-6">
++        <PageHeader eyebrow={city.province?.toUpperCase() ?? 'PLATEFORME'} title={city.name} description={city.kind === 'cite' ? 'Cité en cours de transformation en ville, ou localité ajoutée.' : 'Ville (entité administrative).'} />
++      </div>
++
++      <section className="mb-5 rounded-xl border border-border bg-card p-5">
++        <AddCommuneForm cityId={city.id} />
++      </section>
++
++      {(communes ?? []).length === 0 ? (
++        <p className="rounded-xl border border-dashed border-border p-6 text-sm text-muted-foreground">Aucune commune enregistrée. Les utilisateurs peuvent choisir la ville seule.</p>
++      ) : (
++        [...byDistrict.entries()].map(([district, list]) => (
++          <section key={district} className="mb-5 rounded-xl border border-border bg-card p-5">
++            {district && <h2 className="mb-2 text-sm font-bold tracking-wide text-muted-foreground">DISTRICT {district.toUpperCase()}</h2>}
++            <ul className="divide-y divide-border">
++              {(list ?? []).map((commune) => (
++                <li key={commune.id} className="py-3">
++                  <div className="mb-1 flex items-center justify-between gap-3">
++                    <span className="font-semibold">{commune.name}</span>
++                    <span className="text-sm text-muted-foreground">{commune.quartiers_count ?? 0} quartier{(commune.quartiers_count ?? 0) > 1 ? 's' : ''}</span>
++                  </div>
++                  <QuartiersEditor communeId={commune.id} communeName={commune.name} />
++                </li>
++              ))}
++            </ul>
++          </section>
++        ))
++      )}
++    </div>
++  )
++}
+diff --git a/app/admin/geographie/page.tsx b/app/admin/geographie/page.tsx
+new file mode 100644
+index 0000000..c096d8f
+--- /dev/null
++++ b/app/admin/geographie/page.tsx
+@@ -0,0 +1,60 @@
++import type { Metadata } from 'next'
++import Link from 'next/link'
++import { AddCityForm } from '@/components/admin/geo-forms'
++import { PageHeader } from '@/components/espace/page-header'
++import { Section } from '@/components/espace/ui'
++import { Alert } from '@/components/ui/alert'
++import { citiesByProvince } from '@/lib/geo'
++import { serverData } from '@/lib/server/api'
++import type { City, Province } from '@/lib/types/jobs'
++
++export const metadata: Metadata = { title: 'Villes et quartiers' }
++
++export default async function GeographyAdminPage() {
++  const [provinces, cities] = await Promise.all([
++    serverData<Province[]>('/geo/provinces', { auth: false }),
++    serverData<City[]>('/geo/cities', { auth: false }),
++  ])
++
++  if (!provinces || !cities) {
++    return <Alert tone="error">Le référentiel ne peut pas être chargé pour le moment.</Alert>
++  }
++
++  return (
++    <>
++      <PageHeader
++        eyebrow="PLATEFORME"
++        title="Villes et quartiers"
++        description={`${provinces.length} provinces, ${cities.length} villes et cités. Complétez les communes et quartiers au fur et à mesure ; une localité absente peut toujours être saisie librement par les utilisateurs.`}
++      />
++      <div className="grid gap-5 xl:grid-cols-[1fr_380px]">
++        <div className="space-y-4">
++          {citiesByProvince(cities).map((group) => (
++            <section key={group.province} className="rounded-xl border border-border bg-card p-5">
++              <h2 className="text-sm font-bold tracking-wide text-muted-foreground">{group.province.toUpperCase()}</h2>
++              <ul className="mt-3 divide-y divide-border">
++                {group.cities.map((city) => (
++                  <li key={city.id}>
++                    <Link href={`/admin/geographie/${city.id}`} className="flex items-center justify-between gap-3 py-2.5 text-sm hover:text-primary">
++                      <span className="font-semibold">
++                        {city.name}
++                        {city.is_capital && <span className="ml-2 rounded-full bg-secondary px-2 py-0.5 text-xs font-medium text-primary">chef-lieu</span>}
++                        {city.kind === 'cite' && <span className="ml-2 rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">cité</span>}
++                      </span>
++                      <span className="text-muted-foreground">{city.communes_count ?? 0} commune{(city.communes_count ?? 0) > 1 ? 's' : ''}</span>
++                    </Link>
++                  </li>
++                ))}
++              </ul>
++            </section>
++          ))}
++        </div>
++        <div>
++          <Section title="Ajouter une ville ou une cité">
++            <div className="mt-4"><AddCityForm provinces={provinces} /></div>
++          </Section>
++        </div>
++      </div>
++    </>
++  )
++}
+diff --git a/app/admin/utilisateurs/[id]/page.tsx b/app/admin/utilisateurs/[id]/page.tsx
+index f5f8f30..9acf174 100644
+--- a/app/admin/utilisateurs/[id]/page.tsx
++++ b/app/admin/utilisateurs/[id]/page.tsx
+@@ -10,6 +10,7 @@ import { formatDate, formatDateTime } from '@/lib/format'
+ import { serverData } from '@/lib/server/api'
+ import { getCurrentUser } from '@/lib/server/session'
+ import type { AdminUserDetail } from '@/lib/types/admin'
++import { placeLabel } from '@/lib/geo'
+ 
+ export const metadata: Metadata = { title: 'Utilisateur' }
+ 
+@@ -37,7 +38,7 @@ export default async function AdminUserPage({ params }: { params: Promise<{ id:
+           <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
+             <dt className="text-muted-foreground">Téléphone</dt><dd>{user.phone ?? '—'} {user.phone && (user.phone_verified ? '(vérifié)' : '(non vérifié)')}</dd>
+             <dt className="text-muted-foreground">E-mail</dt><dd className="break-all">{user.email ?? '—'} {user.email && (user.email_verified ? '(vérifié)' : '(non vérifié)')}</dd>
+-            <dt className="text-muted-foreground">Commune</dt><dd>{user.commune ?? '—'}</dd>
++            <dt className="text-muted-foreground">Localisation</dt><dd>{placeLabel({ commune: user.commune, city: user.city }) || '—'}</dd>
+             <dt className="text-muted-foreground">Rôles</dt><dd>{user.roles.map((role) => ROLE_LABELS[role] ?? role).join(', ') || '—'}</dd>
+             <dt className="text-muted-foreground">Confiance</dt><dd>Niveau {user.trust_level}</dd>
+             <dt className="text-muted-foreground">2 étapes</dt><dd>{user.mfa_enabled ? 'Activée' : 'Non'}</dd>
+diff --git a/app/admin/verifications/[id]/page.tsx b/app/admin/verifications/[id]/page.tsx
+index 593ebc0..5b8ece6 100644
+--- a/app/admin/verifications/[id]/page.tsx
++++ b/app/admin/verifications/[id]/page.tsx
+@@ -9,6 +9,7 @@ import { LEGAL_FORMS, SECTORS } from '@/lib/organizations'
+ import { serverData } from '@/lib/server/api'
+ import { getCurrentUser } from '@/lib/server/session'
+ import type { OrganizationDetail, OrganizationDocument } from '@/lib/types/user'
++import { placeLabel } from '@/lib/geo'
+ 
+ export const metadata: Metadata = { title: 'Dossier de vérification' }
+ 
+@@ -41,7 +42,7 @@ export default async function VerificationDossierPage({ params }: { params: Prom
+             <dt className="text-muted-foreground">ID NAT</dt><dd className="font-mono">{organization.id_nat ?? '—'}</dd>
+             <dt className="text-muted-foreground">NIF</dt><dd className="font-mono">{organization.nif ?? '—'}</dd>
+             <dt className="text-muted-foreground">Secteur</dt><dd>{organization.sector ? SECTORS[organization.sector] : '—'}</dd>
+-            <dt className="text-muted-foreground">Adresse</dt><dd>{[organization.location.address, organization.location.quartier, organization.location.commune].filter(Boolean).join(', ') || '—'}</dd>
++            <dt className="text-muted-foreground">Adresse</dt><dd>{placeLabel(organization.location, { address: true }) || '—'}</dd>
+             <dt className="text-muted-foreground">Contact</dt><dd className="break-all">{[organization.phone, organization.email].filter(Boolean).join(' · ') || '—'}</dd>
+             <dt className="text-muted-foreground">Créée sur la plateforme</dt><dd>{formatDate(organization.created_at)}</dd>
+           </dl>
+diff --git a/app/espace/emploi/entretiens/[id]/page.tsx b/app/espace/emploi/entretiens/[id]/page.tsx
+index 3896c47..3c11b75 100644
+--- a/app/espace/emploi/entretiens/[id]/page.tsx
++++ b/app/espace/emploi/entretiens/[id]/page.tsx
+@@ -9,6 +9,7 @@ import { BackLink, Section } from '@/components/espace/ui'
+ import { formatDateTime } from '@/lib/format'
+ import { serverData } from '@/lib/server/api'
+ import type { Interview } from '@/lib/types/profile'
++import { placeLabel } from '@/lib/geo'
+ 
+ export const metadata: Metadata = { title: 'Détails de l’entretien' }
+ 
+@@ -17,10 +18,10 @@ export default async function InterviewPage({ params }: { params: Promise<{ id:
+   const interview = (await serverData<Interview[]>('/me/interviews'))?.find((item) => item.id === id)
+   if (!interview) notFound()
+ 
+-  const place = [interview.location.address, interview.location.commune].filter(Boolean).join(', ')
++  const place = placeLabel(interview.location, { address: true })
+   const mapUrl = interview.location.latitude !== null && interview.location.longitude !== null
+     ? `https://www.google.com/maps/dir/?api=1&destination=${interview.location.latitude},${interview.location.longitude}`
+-    : place ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${place}, Kinshasa`)}` : null
++    : place ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${place}, RDC`)}` : null
+   const showQr = interview.status === 'confirmed' && interview.type === 'in_person' && !interview.checked_in_at
+ 
+   return (
+diff --git a/app/espace/organisations/[id]/candidatures/[applicationId]/page.tsx b/app/espace/organisations/[id]/candidatures/[applicationId]/page.tsx
+index 6466b9a..3eed7aa 100644
+--- a/app/espace/organisations/[id]/candidatures/[applicationId]/page.tsx
++++ b/app/espace/organisations/[id]/candidatures/[applicationId]/page.tsx
+@@ -14,17 +14,18 @@ import { formatDate, formatDateTime } from '@/lib/format'
+ import { serverData } from '@/lib/server/api'
+ import { getManagedOrganization } from '@/lib/server/organization'
+ import { getManagedJob } from '@/lib/server/recruitment'
+-import type { Commune } from '@/lib/types/jobs'
++import type { City } from '@/lib/types/jobs'
+ import type { ReviewedApplication } from '@/lib/types/recruitment'
++import { placeLabel } from '@/lib/geo'
+ 
+ export const metadata: Metadata = { title: 'Candidature' }
+ 
+ export default async function ReviewApplicationPage({ params }: { params: Promise<{ id: string; applicationId: string }> }) {
+   const { id, applicationId } = await params
+-  const [organization, application, communes] = await Promise.all([
++  const [organization, application, cities] = await Promise.all([
+     getManagedOrganization(id),
+     serverData<ReviewedApplication>(`/manage/applications/${encodeURIComponent(applicationId)}`),
+-    serverData<Commune[]>('/geo/communes', { auth: false, revalidate: 86400 }),
++    serverData<City[]>('/geo/cities', { auth: false, revalidate: 3600 }),
+   ])
+   if (!organization || !application) notFound()
+   const job = await getManagedJob(application.job.id)
+@@ -49,7 +50,7 @@ export default async function ReviewApplicationPage({ params }: { params: Promis
+             <div className="mt-5 flex flex-wrap gap-x-6 gap-y-2 border-t border-border pt-4 text-sm text-muted-foreground">
+               {candidate.phone && <a href={`tel:${candidate.phone}`} className="flex items-center gap-2 hover:text-primary"><Phone size={15} />{candidate.phone}</a>}
+               {candidate.email && <a href={`mailto:${candidate.email}`} className="flex items-center gap-2 hover:text-primary"><Mail size={15} />{candidate.email}</a>}
+-              {candidate.commune && <span className="flex items-center gap-2"><MapPin size={15} />{candidate.commune}</span>}
++              {placeLabel(candidate) && <span className="flex items-center gap-2"><MapPin size={15} />{placeLabel(candidate)}</span>}
+             </div>
+             <div className="mt-4 flex flex-wrap gap-2">
+               {application.has_resume && <a href={`/bff/manage/applications/${application.id}/resume`} className="inline-flex items-center gap-2 rounded-lg border border-border px-4 py-3 text-sm font-semibold hover:bg-muted"><Download size={16} />Télécharger le CV</a>}
+@@ -78,7 +79,7 @@ export default async function ReviewApplicationPage({ params }: { params: Promis
+           {application.match && <MatchCard match={application.match} />}
+           <ApplicationSummary applicationId={application.id} />
+           <Section title="Décision"><div className="mt-4"><StatusForm application={application} /></div></Section>
+-          {canInterview && <Section title="Entretien"><div className="mt-4"><ProposeInterview applicationId={application.id} organizationId={organization.id} communes={communes ?? []} /></div></Section>}
++          {canInterview && <Section title="Entretien"><div className="mt-4"><ProposeInterview applicationId={application.id} organizationId={organization.id} cities={cities ?? []} /></div></Section>}
+           <Section title="Historique">
+             <ul className="mt-4 space-y-3 text-sm">
+               <li className="text-muted-foreground">Reçue le {formatDate(application.applied_at)}</li>
+diff --git a/app/espace/organisations/[id]/entretiens/[interviewId]/page.tsx b/app/espace/organisations/[id]/entretiens/[interviewId]/page.tsx
+index 374c1ff..bc71671 100644
+--- a/app/espace/organisations/[id]/entretiens/[interviewId]/page.tsx
++++ b/app/espace/organisations/[id]/entretiens/[interviewId]/page.tsx
+@@ -9,6 +9,7 @@ import { formatDateTime } from '@/lib/format'
+ import { serverData } from '@/lib/server/api'
+ import { getManagedOrganization } from '@/lib/server/organization'
+ import type { ManagedInterview } from '@/lib/types/recruitment'
++import { placeLabel } from '@/lib/geo'
+ 
+ export const metadata: Metadata = { title: 'Entretien' }
+ 
+@@ -19,7 +20,7 @@ export default async function ManagedInterviewPage({ params }: { params: Promise
+     serverData<ManagedInterview>(`/manage/interviews/${encodeURIComponent(interviewId)}`),
+   ])
+   if (!organization || !interview) notFound()
+-  const place = [interview.location.address, interview.location.commune].filter(Boolean).join(', ')
++  const place = placeLabel(interview.location, { address: true })
+ 
+   return (
+     <>
+diff --git a/app/espace/organisations/[id]/offres/[jobId]/page.tsx b/app/espace/organisations/[id]/offres/[jobId]/page.tsx
+index e071c53..b159ca2 100644
+--- a/app/espace/organisations/[id]/offres/[jobId]/page.tsx
++++ b/app/espace/organisations/[id]/offres/[jobId]/page.tsx
+@@ -6,17 +6,17 @@ import { JobForm } from '@/components/recruitment/job-form'
+ import { serverData } from '@/lib/server/api'
+ import { getManagedOrganization } from '@/lib/server/organization'
+ import { getManagedJob } from '@/lib/server/recruitment'
+-import type { Commune, JobCategory } from '@/lib/types/jobs'
++import type { City, JobCategory } from '@/lib/types/jobs'
+ 
+ export const metadata: Metadata = { title: 'Offre' }
+ 
+ export default async function JobPage({ params }: { params: Promise<{ id: string; jobId: string }> }) {
+   const { id, jobId } = await params
+-  const [organization, job, categories, communes] = await Promise.all([
++  const [organization, job, categories, cities] = await Promise.all([
+     getManagedOrganization(id),
+     getManagedJob(jobId),
+     serverData<JobCategory[]>('/job-categories', { auth: false, revalidate: 3600 }),
+-    serverData<Commune[]>('/geo/communes', { auth: false, revalidate: 86400 }),
++    serverData<City[]>('/geo/cities', { auth: false, revalidate: 3600 }),
+   ])
+   if (!organization || !job) notFound()
+ 
+@@ -25,7 +25,7 @@ export default async function JobPage({ params }: { params: Promise<{ id: string
+       <BackLink href={`/espace/organisations/${organization.id}/offres`}>Retour aux offres</BackLink>
+       <h2 className="mt-5 text-xl font-bold">{job.title}</h2>
+       <div className="mt-5 grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_300px]">
+-        <div className="order-2 xl:order-1"><JobForm organizationId={organization.id} job={job} categories={categories ?? []} communes={communes ?? []} /></div>
++        <div className="order-2 xl:order-1"><JobForm organizationId={organization.id} job={job} categories={categories ?? []} cities={cities ?? []} /></div>
+         <div className="order-1 xl:sticky xl:top-6 xl:order-2"><JobActionsPanel organizationId={organization.id} job={job} /></div>
+       </div>
+     </>
+diff --git a/app/espace/organisations/[id]/offres/[jobId]/suggestions/page.tsx b/app/espace/organisations/[id]/offres/[jobId]/suggestions/page.tsx
+index 5cfa49a..35243cb 100644
+--- a/app/espace/organisations/[id]/offres/[jobId]/suggestions/page.tsx
++++ b/app/espace/organisations/[id]/offres/[jobId]/suggestions/page.tsx
+@@ -10,6 +10,7 @@ import { getManagedOrganization } from '@/lib/server/organization'
+ import { getManagedJob } from '@/lib/server/recruitment'
+ import { getFeatures } from '@/lib/server/session'
+ import type { Match } from '@/lib/types/jobs'
++import { placeLabel } from '@/lib/geo'
+ 
+ export const metadata: Metadata = { title: 'Candidats suggérés' }
+ 
+@@ -39,7 +40,7 @@ export default async function SuggestedCandidatesPage({ params }: { params: Prom
+               <Avatar name={candidate.full_name} url={candidate.avatar_url} className="size-12 rounded-full border-0 text-sm" />
+               <span className="min-w-0 flex-1">
+                 <span className="block font-bold">{candidate.full_name}</span>
+-                <span className="block truncate text-sm text-muted-foreground">{[candidate.headline, candidate.commune, candidate.availability].filter(Boolean).join(' · ')}</span>
++                <span className="block truncate text-sm text-muted-foreground">{[candidate.headline, placeLabel(candidate), candidate.availability].filter(Boolean).join(' · ')}</span>
+               </span>
+             </Link>
+             <MatchCard match={match} title="Correspondance" />
+diff --git a/app/espace/organisations/[id]/offres/nouvelle/page.tsx b/app/espace/organisations/[id]/offres/nouvelle/page.tsx
+index 53354a2..50a7668 100644
+--- a/app/espace/organisations/[id]/offres/nouvelle/page.tsx
++++ b/app/espace/organisations/[id]/offres/nouvelle/page.tsx
+@@ -5,16 +5,16 @@ import { JobForm } from '@/components/recruitment/job-form'
+ import { roleAtLeast } from '@/lib/organizations'
+ import { serverData } from '@/lib/server/api'
+ import { getManagedOrganization } from '@/lib/server/organization'
+-import type { Commune, JobCategory } from '@/lib/types/jobs'
++import type { City, JobCategory } from '@/lib/types/jobs'
+ 
+ export const metadata: Metadata = { title: 'Nouvelle offre' }
+ 
+ export default async function NewJobPage({ params }: { params: Promise<{ id: string }> }) {
+   const organization = (await getManagedOrganization((await params).id))!
+   if (!roleAtLeast(organization.my_role, 'recruiter')) notFound()
+-  const [categories, communes] = await Promise.all([
++  const [categories, cities] = await Promise.all([
+     serverData<JobCategory[]>('/job-categories', { auth: false, revalidate: 3600 }),
+-    serverData<Commune[]>('/geo/communes', { auth: false, revalidate: 86400 }),
++    serverData<City[]>('/geo/cities', { auth: false, revalidate: 3600 }),
+   ])
+ 
+   return (
+@@ -22,7 +22,7 @@ export default async function NewJobPage({ params }: { params: Promise<{ id: str
+       <BackLink href={`/espace/organisations/${organization.id}/offres`}>Retour aux offres</BackLink>
+       <h2 className="mt-5 text-xl font-bold">Nouvelle offre</h2>
+       <p className="mb-5 mt-1 text-sm text-muted-foreground">L’offre est d’abord enregistrée en brouillon : vous la publiez quand elle est prête.</p>
+-      <JobForm organizationId={organization.id} categories={categories ?? []} communes={communes ?? []} />
++      <JobForm organizationId={organization.id} categories={categories ?? []} cities={cities ?? []} />
+     </div>
+   )
+ }
+diff --git a/app/espace/organisations/[id]/profil/page.tsx b/app/espace/organisations/[id]/profil/page.tsx
+index 35bbf35..d033384 100644
+--- a/app/espace/organisations/[id]/profil/page.tsx
++++ b/app/espace/organisations/[id]/profil/page.tsx
+@@ -5,14 +5,14 @@ import { OrganizationForm } from '@/components/organizations/organization-form'
+ import { roleAtLeast } from '@/lib/organizations'
+ import { serverData } from '@/lib/server/api'
+ import { getManagedOrganization } from '@/lib/server/organization'
+-import type { Commune } from '@/lib/types/jobs'
++import type { City } from '@/lib/types/jobs'
+ 
+ export const metadata: Metadata = { title: 'Profil de l’organisation' }
+ 
+ export default async function OrganizationProfilePage({ params }: { params: Promise<{ id: string }> }) {
+   const organization = (await getManagedOrganization((await params).id))!
+   if (!roleAtLeast(organization.my_role, 'admin')) notFound()
+-  const communes = await serverData<Commune[]>('/geo/communes', { auth: false, revalidate: 86400 })
++  const cities = await serverData<City[]>('/geo/cities', { auth: false, revalidate: 3600 })
+ 
+   return (
+     <div className="max-w-3xl space-y-5">
+@@ -20,7 +20,7 @@ export default async function OrganizationProfilePage({ params }: { params: Prom
+         <h2 className="mb-4 text-lg font-bold">Logo</h2>
+         <LogoEditor organizationId={organization.id} name={organization.name} url={organization.logo_url} />
+       </section>
+-      <OrganizationForm organization={organization} communes={communes ?? []} />
++      <OrganizationForm organization={organization} cities={cities ?? []} />
+     </div>
+   )
+ }
+diff --git a/app/espace/organisations/nouvelle/page.tsx b/app/espace/organisations/nouvelle/page.tsx
+index 1d9cca8..839b8f5 100644
+--- a/app/espace/organisations/nouvelle/page.tsx
++++ b/app/espace/organisations/nouvelle/page.tsx
+@@ -2,17 +2,17 @@ import type { Metadata } from 'next'
+ import { PageHeader } from '@/components/espace/page-header'
+ import { OrganizationForm } from '@/components/organizations/organization-form'
+ import { serverData } from '@/lib/server/api'
+-import type { Commune } from '@/lib/types/jobs'
++import type { City } from '@/lib/types/jobs'
+ 
+ export const metadata: Metadata = { title: 'Créer mon entreprise' }
+ 
+ export default async function NewOrganizationPage() {
+-  const communes = await serverData<Commune[]>('/geo/communes', { auth: false, revalidate: 86400 })
++  const cities = await serverData<City[]>('/geo/cities', { auth: false, revalidate: 3600 })
+ 
+   return (
+     <div className="max-w-3xl">
+       <PageHeader eyebrow="RECRUTEMENT" title="Créer mon entreprise" description="Vous en devenez le propriétaire : vous pourrez publier des offres et inviter votre équipe. Une entreprise vérifiée inspire davantage confiance aux candidats." />
+-      <OrganizationForm communes={communes ?? []} />
++      <OrganizationForm cities={cities ?? []} />
+     </div>
+   )
+ }
+diff --git a/app/espace/parcours/experiences/page.tsx b/app/espace/parcours/experiences/page.tsx
+index fd0c571..1f4cc69 100644
+--- a/app/espace/parcours/experiences/page.tsx
++++ b/app/espace/parcours/experiences/page.tsx
+@@ -6,22 +6,22 @@ import { PageHeader } from '@/components/espace/page-header'
+ import { linkButton } from '@/components/espace/ui'
+ import { Alert } from '@/components/ui/alert'
+ import { serverData } from '@/lib/server/api'
+-import type { Commune } from '@/lib/types/jobs'
++import type { City } from '@/lib/types/jobs'
+ import type { Experience } from '@/lib/types/profile'
+ 
+ export const metadata: Metadata = { title: 'Mes expériences' }
+ 
+ export default async function ExperiencesPage() {
+-  const [items, communes] = await Promise.all([
++  const [items, cities] = await Promise.all([
+     serverData<Experience[]>('/me/experiences'),
+-    serverData<Commune[]>('/geo/communes', { auth: false, revalidate: 86400 }),
++    serverData<City[]>('/geo/cities', { auth: false, revalidate: 3600 }),
+   ])
+ 
+   return (
+     <>
+       <PageHeader eyebrow="MON PARCOURS" title="Mes expériences" description="Mettez en avant les étapes de votre parcours professionnel."
+         actions={<Link href="/espace/profil" className={linkButton}>Voir mon profil <ArrowRight size={16} /></Link>} />
+-      {items ? <CareerManager kind="experiences" items={items} communes={communes ?? []} /> : <Alert tone="error">Vos expériences ne peuvent pas être chargées pour le moment.</Alert>}
++      {items ? <CareerManager kind="experiences" items={items} cities={cities ?? []} /> : <Alert tone="error">Vos expériences ne peuvent pas être chargées pour le moment.</Alert>}
+     </>
+   )
+ }
+diff --git a/app/espace/profil/modifier/page.tsx b/app/espace/profil/modifier/page.tsx
+index c9061f3..629724e 100644
+--- a/app/espace/profil/modifier/page.tsx
++++ b/app/espace/profil/modifier/page.tsx
+@@ -5,15 +5,15 @@ import { PageHeader } from '@/components/espace/page-header'
+ import { ProfileForm } from '@/components/espace/profile-form'
+ import { BackLink } from '@/components/espace/ui'
+ import { serverData } from '@/lib/server/api'
+-import type { Commune } from '@/lib/types/jobs'
++import type { City } from '@/lib/types/jobs'
+ import type { Profile } from '@/lib/types/profile'
+ 
+ export const metadata: Metadata = { title: 'Modifier mon profil' }
+ 
+ export default async function EditProfilePage() {
+-  const [profile, communes] = await Promise.all([
++  const [profile, cities] = await Promise.all([
+     serverData<Profile>('/me/profile'),
+-    serverData<Commune[]>('/geo/communes', { auth: false, revalidate: 86400 }),
++    serverData<City[]>('/geo/cities', { auth: false, revalidate: 3600 }),
+   ])
+   if (!profile) notFound()
+ 
+@@ -25,7 +25,7 @@ export default async function EditProfilePage() {
+         <h2 className="mb-4 text-lg font-bold">Photo de profil</h2>
+         <AvatarEditor name={profile.full_name} url={profile.avatar_url} />
+       </section>
+-      <ProfileForm profile={profile} communes={communes ?? []} />
++      <ProfileForm profile={profile} cities={cities ?? []} />
+     </div>
+   )
+ }
+diff --git a/app/espace/profil/page.tsx b/app/espace/profil/page.tsx
+index 42e2ed5..8933b00 100644
+--- a/app/espace/profil/page.tsx
++++ b/app/espace/profil/page.tsx
+@@ -8,6 +8,7 @@ import { PageHeader } from '@/components/espace/page-header'
+ import { Section, primaryButton } from '@/components/espace/ui'
+ import { serverData } from '@/lib/server/api'
+ import type { Profile } from '@/lib/types/profile'
++import { placeLabel } from '@/lib/geo'
+ 
+ export const metadata: Metadata = { title: 'Mon profil' }
+ 
+@@ -15,7 +16,7 @@ export default async function ProfilePage() {
+   const profile = await serverData<Profile>('/me/profile')
+   if (!profile) notFound()
+ 
+-  const place = [profile.location.quartier, profile.location.commune].filter(Boolean).join(', ')
++  const place = placeLabel(profile.location)
+ 
+   return (
+     <>
+diff --git a/components/admin/geo-forms.tsx b/components/admin/geo-forms.tsx
+new file mode 100644
+index 0000000..53b7f82
+--- /dev/null
++++ b/components/admin/geo-forms.tsx
+@@ -0,0 +1,178 @@
++'use client'
++
++import * as React from 'react'
++import { useRouter } from 'next/navigation'
++import { primaryButton } from '@/components/espace/ui'
++import { Alert } from '@/components/ui/alert'
++import { Field, fieldProps } from '@/components/ui/field'
++import { Input, Select, Textarea } from '@/components/ui/input'
++import { useAction } from '@/hooks/use-action'
++import { api } from '@/lib/api/client'
++import type { Province } from '@/lib/types/jobs'
++import type { Quartier } from '@/lib/types/profile'
++
++const coordinates = (latitude: string, longitude: string) => ({
++  latitude: latitude.trim() === '' ? null : Number(latitude.replace(',', '.')),
++  longitude: longitude.trim() === '' ? null : Number(longitude.replace(',', '.')),
++})
++
++/** Ajout d'une ville ou d'une cité absente du référentiel. */
++export function AddCityForm({ provinces }: { provinces: Province[] }) {
++  const router = useRouter()
++  const action = useAction()
++  const [form, setForm] = React.useState({ province_id: '', name: '', kind: 'cite', latitude: '', longitude: '' })
++  const [done, setDone] = React.useState<string | null>(null)
++  const err = (name: string) => action.error?.field(name)
++  const set = (name: keyof typeof form) => (event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setForm({ ...form, [name]: event.target.value })
++
++  const submit = (event: React.FormEvent) => {
++    event.preventDefault()
++    setDone(null)
++    action.run(async () => {
++      await api.post('/admin/geo/cities', { province_id: Number(form.province_id), name: form.name.trim(), kind: form.kind, ...coordinates(form.latitude, form.longitude) })
++      setDone(`${form.name.trim()} a été ajoutée.`)
++      setForm({ province_id: form.province_id, name: '', kind: 'cite', latitude: '', longitude: '' })
++      router.refresh()
++    })
++  }
++
++  return (
++    <form onSubmit={submit} className="space-y-4">
++      {action.error && Object.keys(action.error.errors).length === 0 && <Alert tone="error">{action.error.message}</Alert>}
++      {done && <Alert tone="success">{done}</Alert>}
++      <div className="grid gap-4 sm:grid-cols-2">
++        <Field label="Province" htmlFor="province_id" error={err('province_id')}>
++          <Select {...fieldProps('province_id', err('province_id'))} value={form.province_id} onChange={set('province_id')} required>
++            <option value="">Choisir</option>
++            {provinces.map((province) => <option key={province.id} value={province.id}>{province.name}</option>)}
++          </Select>
++        </Field>
++        <Field label="Nom" htmlFor="name" error={err('name')}><Input {...fieldProps('name', err('name'))} value={form.name} onChange={set('name')} maxLength={100} required /></Field>
++        <Field label="Statut" htmlFor="kind" error={err('kind')}>
++          <Select {...fieldProps('kind', err('kind'))} value={form.kind} onChange={set('kind')}>
++            <option value="cite">Cité ou localité</option>
++            <option value="ville">Ville (entité administrative)</option>
++          </Select>
++        </Field>
++        <div className="grid grid-cols-2 gap-2">
++          <Field label="Latitude" htmlFor="latitude" error={err('latitude')}><Input {...fieldProps('latitude', err('latitude'))} value={form.latitude} onChange={set('latitude')} inputMode="decimal" placeholder="-5.3" /></Field>
++          <Field label="Longitude" htmlFor="longitude" error={err('longitude')}><Input {...fieldProps('longitude', err('longitude'))} value={form.longitude} onChange={set('longitude')} inputMode="decimal" placeholder="14.8" /></Field>
++        </div>
++      </div>
++      <p className="text-xs text-muted-foreground">Les coordonnées du centre-ville servent au calcul des distances entre villes. Facultatives.</p>
++      <button className={primaryButton} disabled={action.pending}>{action.pending ? 'Ajout…' : 'Ajouter'}</button>
++    </form>
++  )
++}
++
++/** Ajout d'une commune à une ville. */
++export function AddCommuneForm({ cityId }: { cityId: number }) {
++  const router = useRouter()
++  const action = useAction()
++  const [name, setName] = React.useState('')
++  const [district, setDistrict] = React.useState('')
++
++  const submit = (event: React.FormEvent) => {
++    event.preventDefault()
++    action.run(async () => {
++      await api.post(`/admin/geo/cities/${cityId}/communes`, { name: name.trim(), district: district.trim() || null })
++      setName('')
++      router.refresh()
++    })
++  }
++
++  return (
++    <form onSubmit={submit} className="flex flex-wrap items-end gap-2">
++      <Field label="Nouvelle commune" htmlFor="commune-name" error={action.error?.field('name') ?? (action.error && Object.keys(action.error.errors).length === 0 ? action.error.message : undefined)} className="min-w-52 flex-1">
++        <Input id="commune-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={100} required />
++      </Field>
++      <Field label="District (facultatif)" htmlFor="commune-district" className="w-48">
++        <Input id="commune-district" value={district} onChange={(e) => setDistrict(e.target.value)} maxLength={50} />
++      </Field>
++      <button className={primaryButton} disabled={action.pending}>Ajouter</button>
++    </form>
++  )
++}
++
++/** Quartiers d'une commune : liste, correction d'un nom, ajout groupé (un par ligne). */
++export function QuartiersEditor({ communeId, communeName }: { communeId: number; communeName: string }) {
++  const router = useRouter()
++  const [open, setOpen] = React.useState(false)
++  const [quartiers, setQuartiers] = React.useState<Quartier[] | null>(null)
++  const [names, setNames] = React.useState('')
++  const [message, setMessage] = React.useState<string | null>(null)
++  const [editing, setEditing] = React.useState<{ id: number; name: string } | null>(null)
++  const action = useAction()
++
++  const load = React.useCallback(() => {
++    api.get<{ data: Quartier[] }>(`/geo/communes/${communeId}/quartiers`).then((body) => setQuartiers(body.data)).catch(() => setQuartiers([]))
++  }, [communeId])
++
++  React.useEffect(() => { if (open && quartiers === null) load() }, [open, quartiers, load])
++
++  const add = (event: React.FormEvent) => {
++    event.preventDefault()
++    const list = names.split('\n').map((line) => line.trim()).filter(Boolean)
++    if (!list.length) return
++    action.run(async () => {
++      const body = await api.post<{ message: string }>(`/admin/geo/communes/${communeId}/quartiers`, { names: list })
++      setMessage(body.message)
++      setNames('')
++      load()
++      router.refresh()
++    })
++  }
++
++  const rename = (event: React.FormEvent) => {
++    event.preventDefault()
++    if (!editing) return
++    action.run(async () => {
++      await api.put(`/admin/geo/quartiers/${editing.id}`, { name: editing.name.trim() })
++      setEditing(null)
++      load()
++    })
++  }
++
++  return (
++    <div>
++      <button type="button" onClick={() => setOpen(!open)} className="text-sm font-semibold text-primary hover:underline" aria-expanded={open}>
++        {open ? 'Masquer les quartiers' : 'Gérer les quartiers'}
++      </button>
++      {open && (
++        <div className="mt-3 space-y-4 rounded-lg border border-border bg-muted/40 p-4">
++          {action.error && <Alert tone="error">{action.error.field('name') ?? action.error.field('names') ?? action.error.message}</Alert>}
++          {message && <Alert tone="success">{message}</Alert>}
++          {quartiers === null ? (
++            <p className="text-sm text-muted-foreground">Chargement…</p>
++          ) : quartiers.length === 0 ? (
++            <p className="text-sm text-muted-foreground">Aucun quartier enregistré pour {communeName}. Les habitants peuvent saisir le leur librement.</p>
++          ) : (
++            <ul className="flex flex-wrap gap-1.5">
++              {quartiers.map((quartier) => (
++                <li key={quartier.id}>
++                  {editing?.id === quartier.id ? (
++                    <form onSubmit={rename} className="flex gap-1">
++                      <Input aria-label="Nouveau nom" value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} className="h-8 w-44" maxLength={150} autoFocus />
++                      <button className="rounded-md bg-primary px-2 text-xs font-semibold text-primary-foreground">OK</button>
++                      <button type="button" onClick={() => setEditing(null)} className="rounded-md px-2 text-xs">Annuler</button>
++                    </form>
++                  ) : (
++                    <button type="button" onClick={() => setEditing({ id: quartier.id, name: quartier.name })} title="Corriger le nom" className="rounded-full border border-border bg-card px-2.5 py-1 text-xs hover:border-primary">
++                      {quartier.name}
++                    </button>
++                  )}
++                </li>
++              ))}
++            </ul>
++          )}
++          <form onSubmit={add} className="space-y-2">
++            <Field label="Ajouter des quartiers" htmlFor={`names-${communeId}`} hint="Un nom par ligne. Les quartiers déjà présents sont ignorés.">
++              <Textarea id={`names-${communeId}`} value={names} onChange={(e) => setNames(e.target.value)} rows={4} />
++            </Field>
++            <button className={primaryButton} disabled={action.pending || !names.trim()}>Ajouter</button>
++          </form>
++        </div>
++      )}
++    </div>
++  )
++}
+diff --git a/components/espace/career-items.tsx b/components/espace/career-items.tsx
+index 82bde5b..8ce5069 100644
+--- a/components/espace/career-items.tsx
++++ b/components/espace/career-items.tsx
+@@ -1,9 +1,10 @@
+ import { BadgeCheck, BriefcaseBusiness, GraduationCap } from 'lucide-react'
+ import { period } from '@/lib/profile'
+ import type { Education, Experience } from '@/lib/types/profile'
++import { placeLabel } from '@/lib/geo'
+ 
+ export function ExperienceItem({ experience, children }: { experience: Experience; children?: React.ReactNode }) {
+-  const place = [experience.company_name, experience.commune ?? experience.location].filter(Boolean).join(' · ')
++  const place = [experience.company_name, placeLabel({ commune: experience.commune, city: experience.city }) || experience.location].filter(Boolean).join(' · ')
+   return (
+     <div className="flex gap-4">
+       <span className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-secondary text-primary"><BriefcaseBusiness size={19} /></span>
+diff --git a/components/espace/career-manager.tsx b/components/espace/career-manager.tsx
+index 2d243a0..fc50321 100644
+--- a/components/espace/career-manager.tsx
++++ b/components/espace/career-manager.tsx
+@@ -13,7 +13,8 @@ import { useAction } from '@/hooks/use-action'
+ import { api } from '@/lib/api/client'
+ import { EDUCATION_LEVELS } from '@/lib/jobs'
+ import { EMPLOYMENT_TYPES } from '@/lib/profile'
+-import type { Commune } from '@/lib/types/jobs'
++import { LocationFields } from '@/components/geo/location-fields'
++import type { City } from '@/lib/types/jobs'
+ import type { Education, Experience } from '@/lib/types/profile'
+ import { EducationItem, ExperienceItem } from './career-items'
+ import { ConfirmDialog } from './confirm-dialog'
+@@ -27,7 +28,7 @@ const toMonth = (date: string | null) => (date ? date.slice(0, 7) : '')
+ const toDate = (month: string) => (month ? `${month}-01` : null)
+ 
+ const EMPTY = {
+-  experiences: { position: '', company_name: '', commune_id: '', location: '', employment_type: '', description: '', start: '', end: '', is_current: false },
++  experiences: { position: '', company_name: '', city_id: '', commune_id: '', location: '', employment_type: '', description: '', start: '', end: '', is_current: false },
+   educations: { diploma: '', institution: '', level: '', field_of_study: '', description: '', start: '', end: '', is_current: false },
+ }
+ 
+@@ -37,7 +38,7 @@ function initial(kind: Kind, item: Item | null): FormState {
+   if (!item) return { ...EMPTY[kind] }
+   if (kind === 'experiences') {
+     const e = item as Experience
+-    return { position: e.position, company_name: e.company_name, commune_id: e.commune_id ? String(e.commune_id) : '', location: e.location ?? '', employment_type: e.employment_type ?? '', description: e.description ?? '', start: toMonth(e.start_date), end: toMonth(e.end_date), is_current: e.is_current }
++    return { position: e.position, company_name: e.company_name, city_id: e.city_id ? String(e.city_id) : '', commune_id: e.commune_id ? String(e.commune_id) : '', location: e.location ?? '', employment_type: e.employment_type ?? '', description: e.description ?? '', start: toMonth(e.start_date), end: toMonth(e.end_date), is_current: e.is_current }
+   }
+   const e = item as Education
+   return { diploma: e.diploma, institution: e.institution, level: e.level ?? '', field_of_study: e.field_of_study ?? '', description: e.description ?? '', start: toMonth(e.start_date), end: toMonth(e.end_date), is_current: e.is_current }
+@@ -48,7 +49,9 @@ function payload(kind: Kind, form: FormState) {
+   if (kind === 'experiences') {
+     return {
+       position: form.position, company_name: form.company_name,
+-      commune_id: form.commune_id ? Number(form.commune_id) : null, location: form.location || null,
++      city_id: form.city_id ? Number(form.city_id) : null,
++      commune_id: form.commune_id ? Number(form.commune_id) : null,
++      location: form.city_id ? null : (form.location as string).trim() || null,
+       employment_type: form.employment_type || null, description: form.description || null, ...dates,
+     }
+   }
+@@ -60,7 +63,7 @@ const LABELS = {
+   educations: { add: 'Ajouter une formation', edit: 'Modifier la formation', empty: 'Aucune formation pour l’instant.', remove: 'Supprimer cette formation ?' },
+ }
+ 
+-export function CareerManager({ kind, items, communes = [] }: { kind: Kind; items: Item[]; communes?: Commune[] }) {
++export function CareerManager({ kind, items, cities = [] }: { kind: Kind; items: Item[]; cities?: City[] }) {
+   const router = useRouter()
+   const [editing, setEditing] = React.useState<Item | null | undefined>(undefined) // undefined = fermé, null = ajout
+   const [deleting, setDeleting] = React.useState<Item | null>(null)
+@@ -129,14 +132,14 @@ export function CareerManager({ kind, items, communes = [] }: { kind: Kind; item
+                     {EMPLOYMENT_TYPES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+                   </Select>
+                 </Field>
+-                <Field label="Commune (Kinshasa)" htmlFor="commune_id" error={err('commune_id')}>
+-                  <Select {...fieldProps('commune_id', err('commune_id'))} value={form.commune_id as string} onChange={set('commune_id')}>
+-                    <option value="">Autre lieu</option>
+-                    {communes.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+-                  </Select>
+-                </Field>
++                <LocationFields
++                  value={{ city_id: form.city_id as string, locality: form.location as string, commune_id: form.commune_id as string, quartier_id: '', quartier_name: '' }}
++                  onChange={(value) => setForm((current) => ({ ...current, city_id: value.city_id, commune_id: value.commune_id, location: value.locality }))}
++                  cities={cities}
++                  error={(name) => err(name === 'locality' ? 'location' : name)}
++                  quartiers={false}
++                />
+               </div>
+-              {!form.commune_id && <Field label="Ville ou lieu" htmlFor="location" error={err('location')}><Input {...fieldProps('location', err('location'))} value={form.location as string} onChange={set('location')} placeholder="Ex. Lubumbashi" maxLength={150} /></Field>}
+             </>
+           ) : (
+             <>
+diff --git a/components/espace/espace-shell.tsx b/components/espace/espace-shell.tsx
+index 7e93021..0dc0667 100644
+--- a/components/espace/espace-shell.tsx
++++ b/components/espace/espace-shell.tsx
+@@ -4,7 +4,7 @@ import Link from 'next/link'
+ import { usePathname } from 'next/navigation'
+ import {
+   ArrowLeft, Bell, BookOpen, BookmarkCheck, BriefcaseBusiness, CalendarDays, CircleHelp, FileText, GraduationCap,
+-  BadgeCheck, Building2, Flag, LayoutDashboard, MailOpen, Menu, Plus, ScrollText, Settings, ShieldAlert, ShieldCheck, Sparkles, ToggleRight, UserRound, UsersRound, type LucideIcon,
++  BadgeCheck, Building2, Flag, LayoutDashboard, MailOpen, MapPinned, Menu, Plus, ScrollText, Settings, ShieldAlert, ShieldCheck, Sparkles, ToggleRight, UserRound, UsersRound, type LucideIcon,
+ } from 'lucide-react'
+ import { Logo } from '@/components/layout/logo'
+ import { NotificationBell } from '@/components/layout/notification-bell'
+@@ -16,7 +16,7 @@ import type { NavIcon, NavSection } from '@/lib/espace-nav'
+ const ICONS: Record<NavIcon, LucideIcon> = {
+   dashboard: LayoutDashboard, bell: Bell, applications: FileText, saved: BookmarkCheck, profile: UserRound, interviews: CalendarDays,
+   experiences: BriefcaseBusiness, education: GraduationCap, skills: Sparkles, documents: BookOpen, settings: Settings, security: ShieldCheck, organization: Building2, plus: Plus, invitations: MailOpen,
+-  users: UsersRound, verification: BadgeCheck, reports: Flag, switches: ToggleRight, audit: ScrollText, admin: ShieldCheck, moderation: ShieldAlert,
++  users: UsersRound, verification: BadgeCheck, reports: Flag, switches: ToggleRight, audit: ScrollText, admin: ShieldCheck, moderation: ShieldAlert, map: MapPinned,
+ }
+ 
+ const link = 'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-primary aria-[current=page]:bg-secondary aria-[current=page]:font-semibold aria-[current=page]:text-primary'
+diff --git a/components/espace/profile-form.tsx b/components/espace/profile-form.tsx
+index 043e35a..12131ad 100644
+--- a/components/espace/profile-form.tsx
++++ b/components/espace/profile-form.tsx
+@@ -10,11 +10,12 @@ import { Spinner } from '@/components/ui/spinner'
+ import { useAction } from '@/hooks/use-action'
+ import { api } from '@/lib/api/client'
+ import { AVAILABILITY, LANGUAGE_SUGGESTIONS, VISIBILITY_FIELDS, VISIBILITY_OPTIONS } from '@/lib/profile'
+-import type { Commune } from '@/lib/types/jobs'
+-import type { Profile, Quartier, Visibility, VisibilityKey } from '@/lib/types/profile'
++import { LocationFields, locationFrom, locationPayload } from '@/components/geo/location-fields'
++import type { City } from '@/lib/types/jobs'
++import type { Profile, Visibility, VisibilityKey } from '@/lib/types/profile'
+ import { primaryButton } from './ui'
+ 
+-export function ProfileForm({ profile, communes }: { profile: Profile; communes: Commune[] }) {
++export function ProfileForm({ profile, cities }: { profile: Profile; cities: City[] }) {
+   const router = useRouter()
+   const { pending, error, run } = useAction()
+   const [saved, setSaved] = React.useState(false)
+@@ -24,8 +25,6 @@ export function ProfileForm({ profile, communes }: { profile: Profile; communes:
+     headline: profile.headline ?? '',
+     bio: profile.bio ?? '',
+     birth_date: profile.birth_date ?? '',
+-    commune_id: profile.location.commune_id ? String(profile.location.commune_id) : '',
+-    quartier_id: profile.location.quartier_id ? String(profile.location.quartier_id) : '',
+     availability: profile.availability ?? '',
+     website: profile.website ?? '',
+     linkedin_url: profile.linkedin_url ?? '',
+@@ -37,20 +36,14 @@ export function ProfileForm({ profile, communes }: { profile: Profile; communes:
+   )
+   const [geoMessage, setGeoMessage] = React.useState<string | null>(null)
+   const [visibility, setVisibility] = React.useState(profile.visibility)
+-  const [quartiers, setQuartiers] = React.useState<Quartier[]>([])
+-  // Quartier saisi librement quand la liste officielle de la commune n'est pas encore enregistrée.
+-  const [quartierName, setQuartierName] = React.useState(profile.location.quartier_id ? '' : (profile.location.quartier ?? ''))
+-
+-  const commune = communes.find((item) => String(item.id) === form.commune_id)
+-
+-  React.useEffect(() => {
+-    if (!commune) { setQuartiers([]); return }
+-    api.get<{ data: Quartier[] }>(`/geo/communes/${commune.slug}/quartiers`).then((body) => setQuartiers(body.data)).catch(() => setQuartiers([]))
+-  }, [commune])
++  const [location, setLocation] = React.useState(() => locationFrom({
++    ...profile.location,
++    quartier_name: profile.location.quartier_id ? null : profile.location.quartier,
++  }))
+ 
+   const update = (name: keyof typeof form) => (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
+     setSaved(false)
+-    setForm((current) => ({ ...current, [name]: event.target.value, ...(name === 'commune_id' ? { quartier_id: '' } : {}) }))
++    setForm((current) => ({ ...current, [name]: event.target.value }))
+   }
+ 
+   const addLanguage = (value: string) => {
+@@ -78,9 +71,7 @@ export function ProfileForm({ profile, communes }: { profile: Profile; communes:
+         headline: form.headline || null,
+         bio: form.bio || null,
+         birth_date: form.birth_date || null,
+-        commune_id: form.commune_id ? Number(form.commune_id) : null,
+-        quartier_id: form.quartier_id ? Number(form.quartier_id) : null,
+-        quartier_name: form.quartier_id || !form.commune_id ? null : quartierName.trim() || null,
++        ...locationPayload(location),
+         availability: form.availability || null,
+         website: form.website || null,
+         linkedin_url: form.linkedin_url || null,
+@@ -129,24 +120,7 @@ export function ProfileForm({ profile, communes }: { profile: Profile; communes:
+         <h2 className="text-lg font-bold">Localisation</h2>
+         <p className="mt-1 text-sm text-muted-foreground">Elle sert à vous proposer des offres proches de chez vous.</p>
+         <div className="mt-5 grid gap-4 sm:grid-cols-2">
+-          <Field label="Commune" htmlFor="commune_id" error={err('commune_id')}>
+-            <Select {...fieldProps('commune_id', err('commune_id'))} value={form.commune_id} onChange={update('commune_id')}>
+-              <option value="">Choisir une commune</option>
+-              {communes.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+-            </Select>
+-          </Field>
+-          {quartiers.length > 0 ? (
+-            <Field label="Quartier" htmlFor="quartier_id" error={err('quartier_id')}>
+-              <Select {...fieldProps('quartier_id', err('quartier_id'))} value={form.quartier_id} onChange={update('quartier_id')}>
+-                <option value="">Choisir un quartier</option>
+-                {quartiers.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+-              </Select>
+-            </Field>
+-          ) : (
+-            <Field label="Quartier" htmlFor="quartier_name" error={err('quartier_name')} hint={commune ? undefined : 'Choisissez d’abord la commune.'}>
+-              <Input {...fieldProps('quartier_name', err('quartier_name'))} value={quartierName} onChange={(e) => { setSaved(false); setQuartierName(e.target.value) }} disabled={!commune} maxLength={150} placeholder="Ex. Matonge" />
+-            </Field>
+-          )}
++          <LocationFields value={location} onChange={(value) => { setSaved(false); setLocation(value) }} cities={cities} error={err} />
+           <div className="sm:col-span-2">
+             <p className="text-sm font-semibold">Position précise (facultative)</p>
+             <div className="mt-2 flex flex-wrap items-center gap-2">
+diff --git a/components/geo/location-fields.tsx b/components/geo/location-fields.tsx
+new file mode 100644
+index 0000000..e50887a
+--- /dev/null
++++ b/components/geo/location-fields.tsx
+@@ -0,0 +1,191 @@
++'use client'
++
++import * as React from 'react'
++import { Field, fieldProps } from '@/components/ui/field'
++import { Input, Select } from '@/components/ui/input'
++import { api } from '@/lib/api/client'
++import { cityOptionLabel, citiesByProvince } from '@/lib/geo'
++import type { City, Commune } from '@/lib/types/jobs'
++import type { Quartier } from '@/lib/types/profile'
++
++export type LocationValue = {
++  city_id: string
++  locality: string
++  commune_id: string
++  quartier_id: string
++  quartier_name: string
++}
++
++export const emptyLocation: LocationValue = { city_id: '', locality: '', commune_id: '', quartier_id: '', quartier_name: '' }
++
++const OTHER = '__other'
++
++/** Valeur initiale à partir des données renvoyées par l'API. */
++export function locationFrom(source: {
++  city_id?: number | null
++  locality?: string | null
++  commune_id?: number | null
++  quartier_id?: number | null
++  quartier_name?: string | null
++}): LocationValue {
++  return {
++    city_id: source.city_id ? String(source.city_id) : '',
++    locality: source.city_id ? '' : (source.locality ?? ''),
++    commune_id: source.commune_id ? String(source.commune_id) : '',
++    quartier_id: source.quartier_id ? String(source.quartier_id) : '',
++    quartier_name: source.quartier_id ? '' : (source.quartier_name ?? ''),
++  }
++}
++
++/** Données à envoyer à l'API (null pour les champs vides ; champs absents si non gérés). */
++export function locationPayload(value: LocationValue, { quartiers = true, locality = true } = {}) {
++  return {
++    city_id: value.city_id ? Number(value.city_id) : null,
++    ...(locality ? { locality: value.city_id ? null : value.locality.trim() || null } : {}),
++    commune_id: value.commune_id ? Number(value.commune_id) : null,
++    ...(quartiers
++      ? {
++          quartier_id: value.quartier_id ? Number(value.quartier_id) : null,
++          quartier_name: value.quartier_id || !value.commune_id ? null : value.quartier_name.trim() || null,
++        }
++      : {}),
++  }
++}
++
++type Props = {
++  value: LocationValue
++  onChange: (value: LocationValue) => void
++  cities: City[]
++  error?: (field: string) => string | undefined
++  /** Afficher le quartier (liste officielle ou saisie libre). */
++  quartiers?: boolean
++  /** Permettre une localité hors référentiel (« Autre localité »). */
++  locality?: boolean
++  required?: boolean
++  idPrefix?: string
++}
++
++/**
++ * Ville (toutes les villes de la RDC, groupées par province) → commune → quartier.
++ * Les listes des communes et des quartiers sont chargées à la demande.
++ */
++export function LocationFields({ value, onChange, cities, error, quartiers = true, locality = true, required = false, idPrefix = '' }: Props) {
++  const [communes, setCommunes] = React.useState<Commune[] | null>(null)
++  const [quartierList, setQuartierList] = React.useState<Quartier[]>([])
++  const [other, setOther] = React.useState(!value.city_id && value.locality !== '')
++  React.useEffect(() => {
++    if (value.city_id) setOther(false)
++    else if (value.locality) setOther(true)
++  }, [value.city_id, value.locality])
++  const groups = React.useMemo(() => citiesByProvince(cities), [cities])
++  const id = (name: string) => `${idPrefix}${name}`
++
++  React.useEffect(() => {
++    if (!value.city_id) { setCommunes(null); return }
++    let active = true
++    setCommunes(null)
++    api.get<{ data: Commune[] }>(`/geo/communes?city_id=${value.city_id}`)
++      .then((body) => { if (active) setCommunes(body.data) })
++      .catch(() => { if (active) setCommunes([]) })
++    return () => { active = false }
++  }, [value.city_id])
++
++  React.useEffect(() => {
++    if (!quartiers || !value.commune_id) { setQuartierList([]); return }
++    let active = true
++    api.get<{ data: Quartier[] }>(`/geo/communes/${value.commune_id}/quartiers`)
++      .then((body) => { if (active) setQuartierList(body.data) })
++      .catch(() => { if (active) setQuartierList([]) })
++    return () => { active = false }
++  }, [quartiers, value.commune_id])
++
++  const selectCity = (event: React.ChangeEvent<HTMLSelectElement>) => {
++    const selected = event.target.value
++    if (selected === OTHER) {
++      setOther(true)
++      onChange({ ...emptyLocation, locality: value.locality })
++      return
++    }
++    setOther(false)
++    onChange({ ...emptyLocation, city_id: selected })
++  }
++
++  const city = cities.find((item) => String(item.id) === value.city_id)
++  const noCommunes = communes !== null && communes.length === 0
++
++  return (
++    <>
++      <Field label={required ? 'Ville *' : 'Ville'} htmlFor={id('city_id')} error={error?.('city_id')}>
++        <Select {...fieldProps(id('city_id'), error?.('city_id'))} value={other ? OTHER : value.city_id} onChange={selectCity}>
++          <option value="">Choisir une ville</option>
++          {groups.map((group) => (
++            <optgroup key={group.province} label={group.province}>
++              {group.cities.map((item) => <option key={item.id} value={item.id}>{cityOptionLabel(item)}</option>)}
++            </optgroup>
++          ))}
++          {locality && <option value={OTHER}>Autre localité…</option>}
++        </Select>
++      </Field>
++
++      {other && locality ? (
++        <Field label="Localité" htmlFor={id('locality')} error={error?.('locality')} hint="Ville, cité ou territoire, et province. Ex. Mbanza-Ngungu, Kongo-Central">
++          <Input {...fieldProps(id('locality'), error?.('locality'))} value={value.locality} onChange={(e) => onChange({ ...value, locality: e.target.value })} maxLength={150} />
++        </Field>
++      ) : (
++        <Field
++          label="Commune"
++          htmlFor={id('commune_id')}
++          error={error?.('commune_id')}
++          hint={!city ? 'Choisissez d’abord la ville.' : noCommunes ? `Les communes de ${city.name} ne sont pas encore répertoriées : la ville suffit.` : undefined}
++        >
++          <Select
++            {...fieldProps(id('commune_id'), error?.('commune_id'))}
++            value={value.commune_id}
++            onChange={(e) => onChange({ ...value, commune_id: e.target.value, quartier_id: '', quartier_name: '' })}
++            disabled={!city || noCommunes || communes === null}
++          >
++            <option value="">{communes === null && city ? 'Chargement…' : 'Choisir une commune'}</option>
++            {(communes ?? []).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
++          </Select>
++        </Field>
++      )}
++
++      {quartiers && !other && (
++        quartierList.length > 0 ? (
++          <Field label="Quartier" htmlFor={id('quartier_id')} error={error?.('quartier_id')} hint="Quartier absent de la liste ? Choisissez « Autre quartier ».">
++            <Select
++              {...fieldProps(id('quartier_id'), error?.('quartier_id'))}
++              value={value.quartier_id || (value.quartier_name ? OTHER : '')}
++              onChange={(e) => onChange({ ...value, quartier_id: e.target.value === OTHER ? '' : e.target.value, quartier_name: e.target.value === OTHER ? (value.quartier_name || ' ') : '' })}
++            >
++              <option value="">Choisir un quartier</option>
++              {quartierList.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
++              <option value={OTHER}>Autre quartier…</option>
++            </Select>
++            {!value.quartier_id && value.quartier_name !== '' && (
++              <Input
++                aria-label="Nom du quartier"
++                className="mt-2"
++                value={value.quartier_name.trimStart()}
++                onChange={(e) => onChange({ ...value, quartier_name: e.target.value || ' ' })}
++                maxLength={150}
++                placeholder="Nom du quartier"
++              />
++            )}
++          </Field>
++        ) : (
++          <Field label="Quartier" htmlFor={id('quartier_name')} error={error?.('quartier_name')} hint={value.commune_id ? undefined : city && noCommunes ? 'Facultatif.' : 'Choisissez d’abord la commune.'}>
++            <Input
++              {...fieldProps(id('quartier_name'), error?.('quartier_name'))}
++              value={value.quartier_name}
++              onChange={(e) => onChange({ ...value, quartier_name: e.target.value })}
++              disabled={!value.commune_id}
++              maxLength={150}
++              placeholder="Ex. Matonge"
++            />
++          </Field>
++        )
++      )}
++    </>
++  )
++}
+diff --git a/components/jobs/job-card.tsx b/components/jobs/job-card.tsx
+index af7abab..38f550f 100644
+--- a/components/jobs/job-card.tsx
++++ b/components/jobs/job-card.tsx
+@@ -3,10 +3,11 @@ import { ArrowUpRight, BadgeCheck, BriefcaseBusiness, MapPin } from 'lucide-reac
+ import { formatRelative, formatSalary, initials } from '@/lib/format'
+ import { mediaUrl } from '@/lib/media'
+ import type { Job } from '@/lib/types/jobs'
++import { placeLabel } from '@/lib/geo'
+ 
+ export function JobCard({ job }: { job: Job }) {
+   const salary = formatSalary(job.salary)
+-  const place = [job.location.quartier, job.location.commune].filter(Boolean).join(', ') || 'Kinshasa'
++  const place = placeLabel(job.location) || (job.workplace_type === 'remote' ? 'Télétravail' : 'Lieu non précisé')
+ 
+   return (
+     <article className="group flex h-full flex-col rounded-xl border border-border bg-card p-5 transition-all hover:-translate-y-1 hover:shadow-lg hover:shadow-primary/5">
+diff --git a/components/jobs/job-filters.tsx b/components/jobs/job-filters.tsx
+index fa6026c..1afa49b 100644
+--- a/components/jobs/job-filters.tsx
++++ b/components/jobs/job-filters.tsx
+@@ -4,20 +4,22 @@ import * as React from 'react'
+ import { useRouter } from 'next/navigation'
+ import { LocateFixed, MapPin, Search, X } from 'lucide-react'
+ import { CONTRACT_TYPES, EDUCATION_LEVELS, WORKPLACE_TYPES, jobQuery, type JobFilters as Filters } from '@/lib/jobs'
+-import type { Commune, JobCategory } from '@/lib/types/jobs'
++import { cityOptionLabel, citiesByProvince } from '@/lib/geo'
++import type { City, Commune, JobCategory } from '@/lib/types/jobs'
+ 
+-type Props = { filters: Filters; categories: JobCategory[]; communes: Commune[] }
++type Props = { filters: Filters; categories: JobCategory[]; cities: City[]; communes: Commune[] }
+ 
+ const select = 'h-10 rounded-lg border border-border bg-card px-3 text-sm text-foreground outline-none focus-visible:border-primary'
+ 
+ /** Recherche d'emploi : l'adresse de la page garde les filtres (partageable, bouton Retour). */
+-export function JobSearchForm({ filters, communes }: Pick<Props, 'filters' | 'communes'>) {
++export function JobSearchForm({ filters, cities }: Pick<Props, 'filters' | 'cities'>) {
+   const router = useRouter()
+ 
+   const submit = (event: React.FormEvent<HTMLFormElement>) => {
+     event.preventDefault()
+     const data = new FormData(event.currentTarget)
+-    router.push(`/emplois?${jobQuery(filters, { q: String(data.get('q') ?? ''), commune_id: String(data.get('commune_id') ?? ''), lat: undefined, lng: undefined, radius_km: undefined, sort: undefined, page: undefined })}`)
++    const city = String(data.get('city_id') ?? '')
++    router.push(`/emplois?${jobQuery(filters, { q: String(data.get('q') ?? ''), city_id: city, province_id: undefined, ...(city !== (filters.city_id ?? '') ? { commune_id: undefined } : {}), lat: undefined, lng: undefined, radius_km: undefined, sort: undefined, page: undefined })}`)
+   }
+ 
+   return (
+@@ -29,11 +31,8 @@ export function JobSearchForm({ filters, communes }: Pick<Props, 'filters' | 'co
+       </label>
+       <label className="flex items-center gap-2 border-t border-border px-2 sm:w-48 sm:border-l sm:border-t-0">
+         <MapPin size={17} className="shrink-0 text-primary" />
+-        <span className="sr-only">Commune</span>
+-        <select name="commune_id" defaultValue={filters.commune_id ?? ''} className="h-12 w-full bg-transparent text-sm outline-none">
+-          <option value="">Tout Kinshasa</option>
+-          {communes.map((commune) => <option key={commune.id} value={commune.id}>{commune.name}</option>)}
+-        </select>
++        <span className="sr-only">Ville</span>
++        <CitySelect name="city_id" cities={cities} defaultValue={filters.city_id ?? ''} className="h-12 w-full bg-transparent text-sm outline-none" />
+       </label>
+       <button className="rounded-lg bg-primary px-6 py-3 text-sm font-bold text-primary-foreground">Rechercher</button>
+     </form>
+@@ -41,7 +40,7 @@ export function JobSearchForm({ filters, communes }: Pick<Props, 'filters' | 'co
+ }
+ 
+ /** Filtres complémentaires et recherche « autour de moi » (GPS). */
+-export function JobFilters({ filters, categories }: Omit<Props, 'communes'>) {
++export function JobFilters({ filters, categories, communes }: Omit<Props, 'cities'>) {
+   const router = useRouter()
+   const [locating, setLocating] = React.useState(false)
+   const [geoError, setGeoError] = React.useState<string | null>(null)
+@@ -51,20 +50,20 @@ export function JobFilters({ filters, categories }: Omit<Props, 'communes'>) {
+ 
+   const aroundMe = () => {
+     // Le navigateur n'autorise la localisation que sur une connexion sécurisée (https ou localhost).
+-    if (!window.isSecureContext) return setGeoError('La localisation n’est possible que sur une connexion sécurisée (https). Choisissez plutôt une commune.')
++    if (!window.isSecureContext) return setGeoError('La localisation n’est possible que sur une connexion sécurisée (https). Choisissez plutôt une ville.')
+     if (!navigator.geolocation) return setGeoError('Votre appareil ne permet pas la localisation.')
+     setLocating(true)
+     setGeoError(null)
+     navigator.geolocation.getCurrentPosition(
+       ({ coords }) => {
+         setLocating(false)
+-        apply({ lat: coords.latitude.toFixed(5), lng: coords.longitude.toFixed(5), radius_km: filters.radius_km ?? '10', sort: 'distance', commune_id: undefined })
++        apply({ lat: coords.latitude.toFixed(5), lng: coords.longitude.toFixed(5), radius_km: filters.radius_km ?? '10', sort: 'distance', city_id: undefined, province_id: undefined, commune_id: undefined })
+       },
+       (error) => {
+         setLocating(false)
+         setGeoError(error.code === error.PERMISSION_DENIED
+-          ? 'Vous avez refusé la localisation. Autorisez-la dans les réglages du navigateur pour ce site, ou choisissez une commune.'
+-          : 'Position introuvable pour le moment (GPS désactivé ou signal faible). Réessayez ou choisissez une commune.')
++          ? 'Vous avez refusé la localisation. Autorisez-la dans les réglages du navigateur pour ce site, ou choisissez une ville.'
++          : 'Position introuvable pour le moment (GPS désactivé ou signal faible). Réessayez ou choisissez une ville.')
+       },
+       { enableHighAccuracy: true, timeout: 15_000, maximumAge: 300_000 },
+     )
+@@ -73,6 +72,12 @@ export function JobFilters({ filters, categories }: Omit<Props, 'communes'>) {
+   return (
+     <div className="space-y-2">
+       <div className="flex flex-wrap items-center gap-2">
++        {communes.length > 0 && (
++          <select aria-label="Commune" className={select} value={filters.commune_id ?? ''} onChange={(e) => apply({ commune_id: e.target.value })}>
++            <option value="">Toutes les communes</option>
++            {communes.map((commune) => <option key={commune.id} value={commune.id}>{commune.name}</option>)}
++          </select>
++        )}
+         <select aria-label="Catégorie" className={select} value={filters.category_id ?? ''} onChange={(e) => apply({ category_id: e.target.value })}>
+           <option value="">Toutes les catégories</option>
+           {categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}
+@@ -108,3 +113,17 @@ export function JobFilters({ filters, categories }: Omit<Props, 'communes'>) {
+     </div>
+   )
+ }
++
++/** Choix d'une ville de la RDC, groupée par province (« Toute la RDC » par défaut). */
++export function CitySelect({ cities, ...props }: { cities: City[] } & React.ComponentProps<'select'>) {
++  return (
++    <select {...props}>
++      <option value="">Toute la RDC</option>
++      {citiesByProvince(cities).map((group) => (
++        <optgroup key={group.province} label={group.province}>
++          {group.cities.map((city) => <option key={city.id} value={city.id}>{cityOptionLabel(city)}</option>)}
++        </optgroup>
++      ))}
++    </select>
++  )
++}
+diff --git a/components/organizations/organization-card.tsx b/components/organizations/organization-card.tsx
+index 3d1184a..7d13bd4 100644
+--- a/components/organizations/organization-card.tsx
++++ b/components/organizations/organization-card.tsx
+@@ -2,6 +2,7 @@ import Link from 'next/link'
+ import { BadgeCheck, MapPin } from 'lucide-react'
+ import { OrganizationLogo } from '@/components/jobs/organization-logo'
+ import type { Organization } from '@/lib/types/user'
++import { placeLabel } from '@/lib/geo'
+ 
+ export function OrganizationCard({ organization }: { organization: Organization }) {
+   return (
+@@ -13,8 +14,8 @@ export function OrganizationCard({ organization }: { organization: Organization
+           {organization.verified && <BadgeCheck className="size-4 shrink-0 text-primary" aria-label="Organisation vérifiée" />}
+         </h3>
+         <p className="text-sm text-muted-foreground">{[organization.type_label, organization.sector_label].filter(Boolean).join(' · ')}</p>
+-        {organization.location.commune && (
+-          <p className="mt-1 flex items-center gap-1 text-sm text-muted-foreground"><MapPin className="size-3.5" aria-hidden />{organization.location.commune}</p>
++        {placeLabel(organization.location) && (
++          <p className="mt-1 flex items-center gap-1 text-sm text-muted-foreground"><MapPin className="size-3.5" aria-hidden />{placeLabel(organization.location)}</p>
+         )}
+       </div>
+     </article>
+diff --git a/components/organizations/organization-form.tsx b/components/organizations/organization-form.tsx
+index 3ddb3a0..52ccf9f 100644
+--- a/components/organizations/organization-form.tsx
++++ b/components/organizations/organization-form.tsx
+@@ -10,13 +10,14 @@ import { Spinner } from '@/components/ui/spinner'
+ import { useAction } from '@/hooks/use-action'
+ import { api } from '@/lib/api/client'
+ import { LEGAL_FORMS, ORGANIZATION_SIZES, ORGANIZATION_TYPES, REGISTRATION_TYPES, SECTORS } from '@/lib/organizations'
+-import type { Commune } from '@/lib/types/jobs'
++import { LocationFields, locationFrom, locationPayload } from '@/components/geo/location-fields'
++import type { City } from '@/lib/types/jobs'
+ import type { OrganizationDetail } from '@/lib/types/user'
+ 
+ const card = 'rounded-xl border border-border bg-card p-5 sm:p-6'
+ 
+ /** Création (sans `organization`) ou modification d'une organisation. */
+-export function OrganizationForm({ organization, communes }: { organization?: OrganizationDetail; communes: Commune[] }) {
++export function OrganizationForm({ organization, cities }: { organization?: OrganizationDetail; cities: City[] }) {
+   const router = useRouter()
+   const { pending, error, run } = useAction()
+   const [saved, setSaved] = React.useState(false)
+@@ -31,8 +32,6 @@ export function OrganizationForm({ organization, communes }: { organization?: Or
+     email: organization?.email ?? '',
+     phone: organization?.phone ?? '',
+     website: organization?.website ?? '',
+-    commune_id: organization?.commune_id ? String(organization.commune_id) : '',
+-    quartier_name: organization?.location.quartier ?? '',
+     address: organization?.location.address ?? '',
+     legal_name: organization?.legal_name ?? '',
+     legal_form: organization?.legal_form ?? '',
+@@ -41,6 +40,14 @@ export function OrganizationForm({ organization, communes }: { organization?: Or
+     nif: organization?.nif ?? '',
+   })
+ 
++  const [location, setLocation] = React.useState(() => locationFrom({
++    city_id: organization?.city_id,
++    locality: organization?.locality,
++    commune_id: organization?.commune_id,
++    quartier_id: organization?.quartier_id,
++    quartier_name: organization?.quartier_id ? null : organization?.location.quartier,
++  }))
++
+   const set = (name: keyof typeof form) => (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
+     setSaved(false)
+     setForm((current) => ({ ...current, [name]: event.target.value }))
+@@ -59,8 +66,7 @@ export function OrganizationForm({ organization, communes }: { organization?: Or
+       email: form.email || null,
+       phone: form.phone || null,
+       website: form.website || null,
+-      commune_id: form.commune_id ? Number(form.commune_id) : null,
+-      quartier_name: form.quartier_name || null,
++      ...locationPayload(location),
+       address: form.address || null,
+       legal_name: registered ? form.legal_name || null : null,
+       legal_form: registered ? form.legal_form || null : null,
+@@ -143,13 +149,7 @@ export function OrganizationForm({ organization, communes }: { organization?: Or
+           <Field label="Téléphone" htmlFor="phone" error={err('phone')}><Input {...fieldProps('phone', err('phone'))} type="tel" value={form.phone} onChange={set('phone')} /></Field>
+           <Field label="E-mail" htmlFor="email" error={err('email')}><Input {...fieldProps('email', err('email'))} type="email" value={form.email} onChange={set('email')} /></Field>
+           <Field label="Site web" htmlFor="website" error={err('website')} className="sm:col-span-2"><Input {...fieldProps('website', err('website'))} type="url" value={form.website} onChange={set('website')} placeholder="https://" /></Field>
+-          <Field label="Commune" htmlFor="commune_id" error={err('commune_id')}>
+-            <Select {...fieldProps('commune_id', err('commune_id'))} value={form.commune_id} onChange={set('commune_id')}>
+-              <option value="">Choisir une commune</option>
+-              {communes.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+-            </Select>
+-          </Field>
+-          <Field label="Quartier" htmlFor="quartier_name" error={err('quartier_name')}><Input {...fieldProps('quartier_name', err('quartier_name'))} value={form.quartier_name} onChange={set('quartier_name')} maxLength={150} /></Field>
++          <LocationFields value={location} onChange={(value) => { setSaved(false); setLocation(value) }} cities={cities} error={err} />
+           <Field label="Adresse" htmlFor="address" error={err('address')} className="sm:col-span-2"><Input {...fieldProps('address', err('address'))} value={form.address} onChange={set('address')} placeholder="N°, avenue, repère" maxLength={255} /></Field>
+         </div>
+       </section>
+diff --git a/components/recruitment/candidate-board.tsx b/components/recruitment/candidate-board.tsx
+index a56113b..fbe2c0b 100644
+--- a/components/recruitment/candidate-board.tsx
++++ b/components/recruitment/candidate-board.tsx
+@@ -10,6 +10,7 @@ import { api, type ApiError } from '@/lib/api/client'
+ import { formatRelative } from '@/lib/format'
+ import { PIPELINE } from '@/lib/jobs'
+ import type { ReviewedApplication } from '@/lib/types/recruitment'
++import { placeLabel } from '@/lib/geo'
+ 
+ /**
+  * Tableau des candidatures par étape (Kanban). Une carte change d'étape avec son menu :
+@@ -52,7 +53,7 @@ export function CandidateBoard({ organizationId, applications }: { organizationI
+                     <Avatar name={application.candidate.full_name} url={application.candidate.avatar_url} className="size-9 rounded-full border-0 text-xs" />
+                     <span className="min-w-0">
+                       <span className="block truncate text-sm font-bold hover:text-primary">{application.candidate.full_name}</span>
+-                      <span className="block truncate text-xs text-muted-foreground">{application.candidate.headline ?? application.candidate.commune ?? 'Candidat'}</span>
++                      <span className="block truncate text-xs text-muted-foreground">{application.candidate.headline ?? (placeLabel(application.candidate) || 'Candidat')}</span>
+                     </span>
+                   </Link>
+                   <div className="mt-2 flex items-center justify-between gap-2">
+diff --git a/components/recruitment/job-form.tsx b/components/recruitment/job-form.tsx
+index d04b15b..92ac05e 100644
+--- a/components/recruitment/job-form.tsx
++++ b/components/recruitment/job-form.tsx
+@@ -13,15 +13,16 @@ import { JobDraftAssistant, type JobDraft } from './job-draft-assistant'
+ import { useAction } from '@/hooks/use-action'
+ import { api } from '@/lib/api/client'
+ import { CONTRACT_TYPES, EDUCATION_LEVELS, SALARY_PERIODS, WORKPLACE_TYPES, WORK_SCHEDULES } from '@/lib/jobs'
+-import type { Commune, JobCategory } from '@/lib/types/jobs'
++import { LocationFields, locationFrom, locationPayload } from '@/components/geo/location-fields'
++import type { City, JobCategory } from '@/lib/types/jobs'
+ import type { ManagedJob } from '@/lib/types/recruitment'
+ 
+ const card = 'rounded-xl border border-border bg-card p-5 sm:p-6'
+ 
+-type Props = { organizationId: string; job?: ManagedJob; categories: JobCategory[]; communes: Commune[] }
++type Props = { organizationId: string; job?: ManagedJob; categories: JobCategory[]; cities: City[] }
+ 
+ /** Création (brouillon) ou modification d'une offre. La publication se fait ensuite, en un clic. */
+-export function JobForm({ organizationId, job, categories, communes }: Props) {
++export function JobForm({ organizationId, job, categories, cities }: Props) {
+   const router = useRouter()
+   const { enabled } = useSession()
+   const { pending, error, run } = useAction()
+@@ -43,7 +44,6 @@ export function JobForm({ organizationId, job, categories, communes }: Props) {
+     salary_max: job?.salary_internal.max != null ? String(job.salary_internal.max) : '',
+     salary_currency: job?.salary_internal.currency ?? 'USD',
+     salary_period: job?.salary_internal.period ?? 'month',
+-    commune_id: job?.commune_id ? String(job.commune_id) : '',
+     address: job?.location.address ?? '',
+     application_deadline: job?.application_deadline ?? '',
+   })
+@@ -70,6 +70,8 @@ export function JobForm({ organizationId, job, categories, communes }: Props) {
+     if (draft.skills.length) setSkills(draft.skills)
+   }
+ 
++  const [location, setLocation] = React.useState(() => locationFrom(job ?? {}))
++
+   const set = (name: keyof typeof form) => (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
+     setSaved(false)
+     setForm((current) => ({ ...current, [name]: event.target.value }))
+@@ -112,7 +114,7 @@ export function JobForm({ organizationId, job, categories, communes }: Props) {
+       salary_currency: hasSalary ? form.salary_currency : null,
+       salary_period: hasSalary ? form.salary_period : null,
+       salary_visible: salaryVisible,
+-      commune_id: form.commune_id ? Number(form.commune_id) : null,
++      ...locationPayload(location),
+       address: form.address || null,
+       latitude: position?.latitude ?? null,
+       longitude: position?.longitude ?? null,
+@@ -221,13 +223,9 @@ export function JobForm({ organizationId, job, categories, communes }: Props) {
+ 
+       <section className={card}>
+         <h2 className="text-lg font-bold">Lieu</h2>
++        {form.workplace_type === 'remote' && <p className="mt-1 text-sm text-muted-foreground">Poste en télétravail : le lieu est facultatif, l’offre est proposée dans toutes les villes.</p>}
+         <div className="mt-5 grid gap-4 sm:grid-cols-2">
+-          <Field label="Commune" htmlFor="commune_id" error={err('commune_id')}>
+-            <Select {...fieldProps('commune_id', err('commune_id'))} value={form.commune_id} onChange={set('commune_id')}>
+-              <option value="">Choisir une commune</option>
+-              {communes.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+-            </Select>
+-          </Field>
++          <LocationFields value={location} onChange={(value) => { setSaved(false); setLocation(value) }} cities={cities} error={err} required={form.workplace_type !== 'remote'} />
+           <Field label="Adresse" htmlFor="address" error={err('address')}><Input {...fieldProps('address', err('address'))} value={form.address} onChange={set('address')} maxLength={255} /></Field>
+         </div>
+         <div className="mt-4 flex flex-wrap items-center gap-2 text-sm">
+diff --git a/components/recruitment/propose-interview.tsx b/components/recruitment/propose-interview.tsx
+index b7f0cd1..50daf76 100644
+--- a/components/recruitment/propose-interview.tsx
++++ b/components/recruitment/propose-interview.tsx
+@@ -13,10 +13,11 @@ import { Spinner } from '@/components/ui/spinner'
+ import { useAction } from '@/hooks/use-action'
+ import { api } from '@/lib/api/client'
+ import { INTERVIEW_TYPES, kinshasaDateTime } from '@/lib/jobs'
+-import type { Commune } from '@/lib/types/jobs'
++import { emptyLocation, LocationFields } from '@/components/geo/location-fields'
++import type { City } from '@/lib/types/jobs'
+ 
+ /** Proposer 1 à 5 créneaux : le candidat en choisit un, ou en demande d'autres. */
+-export function ProposeInterview({ applicationId, organizationId, communes }: { applicationId: string; organizationId: string; communes: Commune[] }) {
++export function ProposeInterview({ applicationId, organizationId, cities }: { applicationId: string; organizationId: string; cities: City[] }) {
+   const router = useRouter()
+   const { pending, error, run } = useAction()
+   const [open, setOpen] = React.useState(false)
+@@ -24,7 +25,7 @@ export function ProposeInterview({ applicationId, organizationId, communes }: {
+   const [slots, setSlots] = React.useState<string[]>([''])
+   const [duration, setDuration] = React.useState('45')
+   const [location, setLocation] = React.useState('')
+-  const [communeId, setCommuneId] = React.useState('')
++  const [place, setPlace] = React.useState(emptyLocation)
+   const [videoLink, setVideoLink] = React.useState('')
+   const [instructions, setInstructions] = React.useState('')
+ 
+@@ -36,7 +37,7 @@ export function ProposeInterview({ applicationId, organizationId, communes }: {
+         slots: slots.filter(Boolean).map(kinshasaDateTime),
+         duration_minutes: Number(duration),
+         location: type === 'in_person' ? location || null : null,
+-        commune_id: type === 'in_person' && communeId ? Number(communeId) : null,
++        commune_id: type === 'in_person' && place.commune_id ? Number(place.commune_id) : null,
+         video_link: type === 'video' ? videoLink || null : null,
+         instructions: instructions || null,
+       })
+@@ -71,7 +72,7 @@ export function ProposeInterview({ applicationId, organizationId, communes }: {
+           </fieldset>
+           {type === 'in_person' && (
+             <div className="grid gap-4 sm:grid-cols-2">
+-              <Field label="Commune" htmlFor="commune"><Select id="commune" value={communeId} onChange={(e) => setCommuneId(e.target.value)}><option value="">Choisir</option>{communes.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</Select></Field>
++              <LocationFields value={place} onChange={setPlace} cities={cities} quartiers={false} locality={false} idPrefix="interview-" />
+               <Field label="Adresse" htmlFor="location" error={error?.field('location')}><Input id="location" value={location} onChange={(e) => setLocation(e.target.value)} maxLength={255} /></Field>
+             </div>
+           )}
+diff --git a/lib/espace-nav.ts b/lib/espace-nav.ts
+index 8bf8396..f3b2c63 100644
+--- a/lib/espace-nav.ts
++++ b/lib/espace-nav.ts
+@@ -4,7 +4,7 @@ import type { CurrentUser, FeatureMap, MyOrganization } from '@/lib/types/user'
+  * Nom d'icône (et non le composant) : le menu est construit côté serveur puis
+  * transmis à un composant client, qui ne peut recevoir que des données simples.
+  */
+-export type NavIcon = 'dashboard' | 'bell' | 'applications' | 'saved' | 'profile' | 'interviews' | 'experiences' | 'education' | 'skills' | 'documents' | 'settings' | 'security' | 'organization' | 'plus' | 'invitations' | 'users' | 'verification' | 'reports' | 'switches' | 'audit' | 'admin' | 'moderation'
++export type NavIcon = 'dashboard' | 'bell' | 'applications' | 'saved' | 'profile' | 'interviews' | 'experiences' | 'education' | 'skills' | 'documents' | 'settings' | 'security' | 'organization' | 'plus' | 'invitations' | 'users' | 'verification' | 'reports' | 'switches' | 'audit' | 'admin' | 'moderation' | 'map'
+ 
+ export type NavItem = { href: string; label: string; icon: NavIcon; exact?: boolean }
+ export type NavSection = { title: string; items: NavItem[] }
+@@ -93,6 +93,7 @@ export function buildAdminNav(user: CurrentUser): NavSection[] {
+   if (can('reports.handle')) items.push({ href: '/admin/signalements', label: 'Signalements', icon: 'reports' })
+ 
+   const settings: NavItem[] = []
++  if (can('geo.manage')) settings.push({ href: '/admin/geographie', label: 'Villes et quartiers', icon: 'map' })
+   if (can('features.manage')) settings.push({ href: '/admin/fonctionnalites', label: 'Fonctionnalités', icon: 'switches' })
+   if (can('audit.view')) settings.push({ href: '/admin/journal', label: 'Journal d’audit', icon: 'audit' })
+ 
+diff --git a/lib/geo.ts b/lib/geo.ts
+new file mode 100644
+index 0000000..070ca9d
+--- /dev/null
++++ b/lib/geo.ts
+@@ -0,0 +1,30 @@
++import type { City } from '@/lib/types/jobs'
++
++type Place = { address?: string | null; quartier?: string | null; commune?: string | null; city?: string | null }
++
++/** « Adresse, Quartier, Commune, Ville » sans doublon (ex. commune Kinshasa dans la ville de Kinshasa). */
++export function placeLabel(place: Place | null | undefined, { address = false }: { address?: boolean } = {}): string {
++  if (!place) return ''
++  const parts = [address ? place.address : null, place.quartier, place.commune, place.city]
++    .filter((part): part is string => Boolean(part && part.trim()))
++  return parts.filter((part, index) => parts.findIndex((other) => other.toLowerCase() === part.toLowerCase()) === index).join(', ')
++}
++
++/** Villes regroupées par province, Kinshasa en tête, chefs-lieux d'abord dans chaque province. */
++export function citiesByProvince(cities: City[]): { province: string; cities: City[] }[] {
++  const groups = new Map<string, City[]>()
++  for (const city of cities) {
++    const key = city.province ?? ''
++    groups.set(key, [...(groups.get(key) ?? []), city])
++  }
++  return [...groups.entries()]
++    .map(([province, list]) => ({
++      province,
++      cities: list.sort((a, b) => Number(b.is_capital) - Number(a.is_capital) || a.name.localeCompare(b.name, 'fr')),
++    }))
++    .sort((a, b) => (a.province === 'Kinshasa' ? -1 : b.province === 'Kinshasa' ? 1 : a.province.localeCompare(b.province, 'fr')))
++}
++
++export function cityOptionLabel(city: City): string {
++  return city.kind === 'cite' ? `${city.name} (cité)` : city.name
++}
+diff --git a/lib/jobs.ts b/lib/jobs.ts
+index 16ac923..ff2bed4 100644
+--- a/lib/jobs.ts
++++ b/lib/jobs.ts
+@@ -28,7 +28,7 @@ export const EDUCATION_LEVELS = [
+ ]
+ 
+ /** Filtres acceptés par GET /jobs, transmis tels quels depuis l'URL de la page. */
+-export const JOB_FILTER_KEYS = ['q', 'category_id', 'contract_type', 'workplace_type', 'education_level', 'commune_id', 'organization', 'lat', 'lng', 'radius_km', 'sort', 'page', 'vue'] as const
++export const JOB_FILTER_KEYS = ['q', 'category_id', 'contract_type', 'workplace_type', 'education_level', 'province_id', 'city_id', 'commune_id', 'organization', 'lat', 'lng', 'radius_km', 'sort', 'page', 'vue'] as const
+ 
+ export type JobFilters = Partial<Record<(typeof JOB_FILTER_KEYS)[number], string>>
+ 
+diff --git a/lib/types/admin.ts b/lib/types/admin.ts
+index 6568348..ec3dcd4 100644
+--- a/lib/types/admin.ts
++++ b/lib/types/admin.ts
+@@ -24,6 +24,7 @@ export type AdminUser = {
+ 
+ export type AdminUserDetail = AdminUser & {
+   headline: string | null
++  city: string | null
+   commune: string | null
+   email_verified: boolean
+   phone_verified: boolean
+diff --git a/lib/types/jobs.ts b/lib/types/jobs.ts
+index 23d32f4..1eaf91b 100644
+--- a/lib/types/jobs.ts
++++ b/lib/types/jobs.ts
+@@ -37,6 +37,7 @@ export type Job = {
+   questions: { index: number; label: string; required: boolean }[]
+   skills: { name: string; required: boolean }[]
+   location: {
++    city: string | null
+     commune: string | null
+     quartier: string | null
+     address: string | null
+@@ -54,12 +55,29 @@ export type Job = {
+ 
+ export type JobCategory = { id: number; name: string; slug?: string }
+ 
++export type Province = { id: number; name: string; slug: string; cities_count?: number }
++
++export type City = {
++  id: number
++  name: string
++  slug: string
++  kind: 'ville' | 'cite'
++  is_capital: boolean
++  province_id: number
++  province?: string
++  latitude: number | null
++  longitude: number | null
++  communes_count?: number
++}
++
+ export type Commune = {
+   id: number
+   name: string
+   slug: string
+-  city: string
++  city_id: number
++  city?: string
+   district: string | null
++  quartiers_count?: number
+   latitude: number | null
+   longitude: number | null
+ }
+diff --git a/lib/types/profile.ts b/lib/types/profile.ts
+index d8cf61e..c82dac2 100644
+--- a/lib/types/profile.ts
++++ b/lib/types/profile.ts
+@@ -8,6 +8,8 @@ export type Experience = {
+   id: number
+   position: string
+   company_name: string
++  city_id: number | null
++  city: string | null
+   commune: string | null
+   commune_id: number | null
+   location: string | null
+@@ -49,7 +51,7 @@ export type Profile = {
+   bio: string | null
+   avatar_url: string | null
+   birth_date: string | null
+-  location: { commune_id: number | null; commune: string | null; quartier_id: number | null; quartier: string | null; latitude: number | null; longitude: number | null }
++  location: { city_id: number | null; city: string | null; locality: string | null; commune_id: number | null; commune: string | null; quartier_id: number | null; quartier: string | null; latitude: number | null; longitude: number | null }
+   availability: string | null
+   availability_label: string | null
+   languages: string[]
+@@ -73,7 +75,7 @@ export type Interview = {
+   scheduled_at: string | null
+   duration_minutes: number
+   slots: { id: number; starts_at: string }[]
+-  location: { address: string | null; commune: string | null; latitude: number | null; longitude: number | null }
++  location: { address: string | null; commune: string | null; city: string | null; latitude: number | null; longitude: number | null }
+   video_link: string | null
+   instructions: string | null
+   candidate_message: string | null
+diff --git a/lib/types/recruitment.ts b/lib/types/recruitment.ts
+index ef371b8..d3f94c8 100644
+--- a/lib/types/recruitment.ts
++++ b/lib/types/recruitment.ts
+@@ -8,8 +8,11 @@ export type ManagedJob = Job & {
+   moderation_reason: string | null
+   salary_visible: boolean
+   salary_internal: { min: number | null; max: number | null; currency: 'USD' | 'CDF' | null; period: string | null }
++  city_id: number | null
++  locality: string | null
+   commune_id: number | null
+   quartier_id: number | null
++  quartier_name: string | null
+   category_id: number | null
+   views_count: number
+   applications_count?: number
+@@ -31,6 +34,7 @@ export type ReviewedApplication = {
+     avatar_url: string | null
+     email: string | null
+     phone: string | null
++    city: string | null
+     commune: string | null
+     availability: string | null
+     trust_level: string
+diff --git a/lib/types/user.ts b/lib/types/user.ts
+index 42e2dee..8544442 100644
+--- a/lib/types/user.ts
++++ b/lib/types/user.ts
+@@ -56,7 +56,7 @@ export type Organization = {
+   email?: string | null
+   phone?: string | null
+   website?: string | null
+-  location: { commune: string | null; quartier: string | null; address: string | null }
++  location: { city: string | null; commune: string | null; quartier: string | null; address: string | null }
+   verified: boolean
+   verification_badge: string | null
+ }
+@@ -74,6 +74,8 @@ export type OrganizationDetail = MyOrganization & {
+   rccm: string | null
+   id_nat: string | null
+   nif: string | null
++  city_id: number | null
++  locality: string | null
+   commune_id: number | null
+   quartier_id: number | null
+   status: string

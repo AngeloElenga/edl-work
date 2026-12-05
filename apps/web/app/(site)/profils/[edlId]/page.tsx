@@ -6,6 +6,7 @@ import { EducationItem, ExperienceItem } from '@/components/espace/career-items'
 import { ReportProfile } from '@/components/common/report-profile'
 import { serverData } from '@/lib/server/api'
 import type { Education, Experience, Skill } from '@/lib/types/profile'
+import { placeLabel } from '@/lib/geo'
 
 type PublicProfile = {
   edl_id: string
@@ -40,7 +41,7 @@ export default async function PublicProfilePage({ params }: Props) {
   const profile = await getProfile((await params).edlId)
   if (!profile) notFound()
 
-  const place = [profile.location?.quartier, profile.location?.commune].filter(Boolean).join(', ')
+  const place = placeLabel(profile.location)
 
   return (
     <div className="container-site py-12">

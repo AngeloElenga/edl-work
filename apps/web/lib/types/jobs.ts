@@ -37,6 +37,7 @@ export type Job = {
   questions: { index: number; label: string; required: boolean }[]
   skills: { name: string; required: boolean }[]
   location: {
+    city: string | null
     commune: string | null
     quartier: string | null
     address: string | null
@@ -49,16 +50,42 @@ export type Job = {
   /** Présents seulement si le visiteur est connecté. */
   saved?: boolean
   applied?: boolean
+  match?: Match
 }
 
 export type JobCategory = { id: number; name: string; slug?: string }
+
+export type Province = { id: number; name: string; slug: string; cities_count?: number }
+
+export type City = {
+  id: number
+  name: string
+  slug: string
+  kind: 'ville' | 'cite'
+  is_capital: boolean
+  province_id: number
+  province?: string
+  latitude: number | null
+  longitude: number | null
+  communes_count?: number
+}
 
 export type Commune = {
   id: number
   name: string
   slug: string
-  city: string
+  city_id: number
+  city?: string
   district: string | null
+  quartiers_count?: number
   latitude: number | null
   longitude: number | null
+}
+
+/** Correspondance expliquée (jamais éliminatoire). */
+export type Match = {
+  score: number
+  level: 'strong' | 'good' | 'partial' | 'weak'
+  level_label: string
+  criteria: { key: string; label: string; score: number; max: number; detail: string }[]
 }

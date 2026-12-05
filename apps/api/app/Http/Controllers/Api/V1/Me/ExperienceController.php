@@ -6,9 +6,11 @@ use App\Enums\EmploymentType;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\ExperienceResource;
 use App\Http\Responses\ApiResponse;
+use App\Models\Commune;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Expériences de l'utilisateur. Chacun ne voit et ne modifie que les siennes.
@@ -17,14 +19,14 @@ class ExperienceController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
-        return ApiResponse::success(ExperienceResource::collection($request->user()->experiences()->with('commune')->get()));
+        return ApiResponse::success(ExperienceResource::collection($request->user()->experiences()->with(['city', 'commune'])->get()));
     }
 
     public function store(Request $request): JsonResponse
     {
         $experience = $request->user()->experiences()->create($this->validated($request));
 
-        return ApiResponse::created(new ExperienceResource($experience->load('commune')), 'Expérience ajoutée.');
+        return ApiResponse::created(new ExperienceResource($experience->load(['city', 'commune'])), 'Expérience ajoutée.');
     }
 
     public function update(Request $request, int $experience): JsonResponse
@@ -32,7 +34,7 @@ class ExperienceController extends Controller
         $model = $request->user()->experiences()->findOrFail($experience);
         $model->update($this->validated($request));
 
-        return ApiResponse::success(new ExperienceResource($model->load('commune')), 'Expérience mise à jour.');
+        return ApiResponse::success(new ExperienceResource($model->load(['city', 'commune'])), 'Expérience mise à jour.');
     }
 
     public function destroy(Request $request, int $experience): JsonResponse
@@ -47,6 +49,7 @@ class ExperienceController extends Controller
         $data = $request->validate([
             'position' => ['required', 'string', 'max:150'],
             'company_name' => ['required', 'string', 'max:150'],
+            'city_id' => ['nullable', 'integer', 'exists:cities,id'],
             'commune_id' => ['nullable', 'integer', 'exists:communes,id'],
             'location' => ['nullable', 'string', 'max:150'],
             'employment_type' => ['nullable', Rule::enum(EmploymentType::class)],
@@ -64,6 +67,11 @@ class ExperienceController extends Controller
             'end_date' => 'date de fin',
         ]);
 
-        return $data + ['end_date' => null];
+        if (! empty($data['commune_id']) && ! empty($data['city_id'])
+            && (int) Commune::whereKey($data['commune_id'])->value('city_id') !== (int) $data['city_id']) {
+            throw ValidationException::withMessages(['commune_id' => 'Cette commune n’appartient pas à la ville choisie.']);
+        }
+
+        return $data + ['city_id' => null, 'end_date' => null];
     }
 }

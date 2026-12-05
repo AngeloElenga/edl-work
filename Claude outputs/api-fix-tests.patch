@@ -1,0 +1,75 @@
+diff --git a/app/Http/Controllers/Api/V1/Jobs/JobManageController.php b/app/Http/Controllers/Api/V1/Jobs/JobManageController.php
+index bbfffc2..d92b4fc 100644
+--- a/app/Http/Controllers/Api/V1/Jobs/JobManageController.php
++++ b/app/Http/Controllers/Api/V1/Jobs/JobManageController.php
+@@ -19,6 +19,7 @@
+ use Illuminate\Support\Arr;
+ use Illuminate\Support\Facades\DB;
+ use Illuminate\Validation\Rule;
++use Throwable;
+ 
+ /**
+  * Gestion des offres par l'équipe de recrutement d'une organisation.
+@@ -156,9 +157,31 @@ private function syncSkills(JobOffer $job, ?array $skills): void
+     }
+ 
+     /** Examen de modération (règles + IA) après la réponse : l'éditeur n'attend pas l'IA. */
++    /**
++     * Examen après l'envoi de la réponse (l'appel à l'IA ne fait pas attendre le recruteur).
++     * Exécuté une seule fois : une vérification humaine faite ensuite n'est jamais écrasée.
++     */
+     private function scheduleReview(JobOffer $job): void
+     {
+         $id = $job->id;
+-        dispatch(fn () => app(JobReviewService::class)->review(JobOffer::findOrFail($id)))->afterResponse();
++        $done = false;
++
++        app()->terminating(function () use ($id, &$done) {
++            if ($done) {
++                return;
++            }
++            $done = true;
++
++            $job = JobOffer::find($id);
++            if ($job === null) {
++                return;
++            }
++
++            try {
++                app(JobReviewService::class)->review($job);
++            } catch (Throwable $e) {
++                report($e);
++            }
++        });
+     }
+ }
+diff --git a/phpunit.xml b/phpunit.xml
+index 15159e4..8646e8f 100755
+--- a/phpunit.xml
++++ b/phpunit.xml
+@@ -29,6 +29,13 @@
+         <env name="DB_URL" value=""/>
+         <env name="MAIL_MAILER" value="array"/>
+         <env name="QUEUE_CONNECTION" value="sync"/>
++        <!-- Aucun appel réel à un fournisseur d'IA pendant les tests, quelles que soient les clés du .env. -->
++        <env name="AI_PROVIDER" value="none"/>
++        <env name="AI_FALLBACK_PROVIDER" value=""/>
++        <env name="ANTHROPIC_API_KEY" value=""/>
++        <env name="OPENAI_API_KEY" value=""/>
++        <env name="GEMINI_API_KEY" value=""/>
++        <env name="XAI_API_KEY" value=""/>
+         <env name="SESSION_DRIVER" value="array"/>
+         <env name="PULSE_ENABLED" value="false"/>
+         <env name="TELESCOPE_ENABLED" value="false"/>
+diff --git a/tests/Feature/Jobs/MatchingTest.php b/tests/Feature/Jobs/MatchingTest.php
+index e7a4ef5..a17d440 100644
+--- a/tests/Feature/Jobs/MatchingTest.php
++++ b/tests/Feature/Jobs/MatchingTest.php
+@@ -16,6 +16,7 @@ private function candidateWithProfile(): User
+         $user->assignRole(PlatformRole::Candidate->value);
+         Sanctum::actingAs($user);
+ 
++        $this->putJson('/api/v1/me/consents/geolocation', ['granted' => true])->assertOk();
+         $this->putJson('/api/v1/me/profile', ['availability' => 'immediate', 'latitude' => -4.3100, 'longitude' => 15.3150])->assertOk();
+         $this->putJson('/api/v1/me/skills', ['skills' => [['name' => 'Électricité bâtiment', 'level' => 'advanced']]])->assertOk();
+         $this->postJson('/api/v1/me/experiences', ['position' => 'Électricien', 'company_name' => 'Kin Lumière', 'start_date' => now()->subYears(3)->toDateString(), 'is_current' => true])->assertCreated();

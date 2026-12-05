@@ -10,11 +10,12 @@ import { Spinner } from '@/components/ui/spinner'
 import { useAction } from '@/hooks/use-action'
 import { api } from '@/lib/api/client'
 import { AVAILABILITY, LANGUAGE_SUGGESTIONS, VISIBILITY_FIELDS, VISIBILITY_OPTIONS } from '@/lib/profile'
-import type { Commune } from '@/lib/types/jobs'
-import type { Profile, Quartier, Visibility, VisibilityKey } from '@/lib/types/profile'
+import { LocationFields, locationFrom, locationPayload } from '@/components/geo/location-fields'
+import type { City } from '@/lib/types/jobs'
+import type { Profile, Visibility, VisibilityKey } from '@/lib/types/profile'
 import { primaryButton } from './ui'
 
-export function ProfileForm({ profile, communes }: { profile: Profile; communes: Commune[] }) {
+export function ProfileForm({ profile, cities }: { profile: Profile; cities: City[] }) {
   const router = useRouter()
   const { pending, error, run } = useAction()
   const [saved, setSaved] = React.useState(false)
@@ -24,8 +25,6 @@ export function ProfileForm({ profile, communes }: { profile: Profile; communes:
     headline: profile.headline ?? '',
     bio: profile.bio ?? '',
     birth_date: profile.birth_date ?? '',
-    commune_id: profile.location.commune_id ? String(profile.location.commune_id) : '',
-    quartier_id: profile.location.quartier_id ? String(profile.location.quartier_id) : '',
     availability: profile.availability ?? '',
     website: profile.website ?? '',
     linkedin_url: profile.linkedin_url ?? '',
@@ -37,20 +36,14 @@ export function ProfileForm({ profile, communes }: { profile: Profile; communes:
   )
   const [geoMessage, setGeoMessage] = React.useState<string | null>(null)
   const [visibility, setVisibility] = React.useState(profile.visibility)
-  const [quartiers, setQuartiers] = React.useState<Quartier[]>([])
-  // Quartier saisi librement quand la liste officielle de la commune n'est pas encore enregistrée.
-  const [quartierName, setQuartierName] = React.useState(profile.location.quartier_id ? '' : (profile.location.quartier ?? ''))
-
-  const commune = communes.find((item) => String(item.id) === form.commune_id)
-
-  React.useEffect(() => {
-    if (!commune) { setQuartiers([]); return }
-    api.get<{ data: Quartier[] }>(`/geo/communes/${commune.slug}/quartiers`).then((body) => setQuartiers(body.data)).catch(() => setQuartiers([]))
-  }, [commune])
+  const [location, setLocation] = React.useState(() => locationFrom({
+    ...profile.location,
+    quartier_name: profile.location.quartier_id ? null : profile.location.quartier,
+  }))
 
   const update = (name: keyof typeof form) => (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
     setSaved(false)
-    setForm((current) => ({ ...current, [name]: event.target.value, ...(name === 'commune_id' ? { quartier_id: '' } : {}) }))
+    setForm((current) => ({ ...current, [name]: event.target.value }))
   }
 
   const addLanguage = (value: string) => {
@@ -78,9 +71,7 @@ export function ProfileForm({ profile, communes }: { profile: Profile; communes:
         headline: form.headline || null,
         bio: form.bio || null,
         birth_date: form.birth_date || null,
-        commune_id: form.commune_id ? Number(form.commune_id) : null,
-        quartier_id: form.quartier_id ? Number(form.quartier_id) : null,
-        quartier_name: form.quartier_id || !form.commune_id ? null : quartierName.trim() || null,
+        ...locationPayload(location),
         availability: form.availability || null,
         website: form.website || null,
         linkedin_url: form.linkedin_url || null,
@@ -129,24 +120,7 @@ export function ProfileForm({ profile, communes }: { profile: Profile; communes:
         <h2 className="text-lg font-bold">Localisation</h2>
         <p className="mt-1 text-sm text-muted-foreground">Elle sert à vous proposer des offres proches de chez vous.</p>
         <div className="mt-5 grid gap-4 sm:grid-cols-2">
-          <Field label="Commune" htmlFor="commune_id" error={err('commune_id')}>
-            <Select {...fieldProps('commune_id', err('commune_id'))} value={form.commune_id} onChange={update('commune_id')}>
-              <option value="">Choisir une commune</option>
-              {communes.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-            </Select>
-          </Field>
-          {quartiers.length > 0 ? (
-            <Field label="Quartier" htmlFor="quartier_id" error={err('quartier_id')}>
-              <Select {...fieldProps('quartier_id', err('quartier_id'))} value={form.quartier_id} onChange={update('quartier_id')}>
-                <option value="">Choisir un quartier</option>
-                {quartiers.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-              </Select>
-            </Field>
-          ) : (
-            <Field label="Quartier" htmlFor="quartier_name" error={err('quartier_name')} hint={commune ? undefined : 'Choisissez d’abord la commune.'}>
-              <Input {...fieldProps('quartier_name', err('quartier_name'))} value={quartierName} onChange={(e) => { setSaved(false); setQuartierName(e.target.value) }} disabled={!commune} maxLength={150} placeholder="Ex. Matonge" />
-            </Field>
-          )}
+          <LocationFields value={location} onChange={(value) => { setSaved(false); setLocation(value) }} cities={cities} error={err} />
           <div className="sm:col-span-2">
             <p className="text-sm font-semibold">Position précise (facultative)</p>
             <div className="mt-2 flex flex-wrap items-center gap-2">

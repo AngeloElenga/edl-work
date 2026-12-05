@@ -35,6 +35,9 @@ class ProfileResource extends JsonResource
             'avatar_url' => $profile?->avatarUrl(),
             'birth_date' => $profile?->birth_date?->toDateString(),
             'location' => [
+                'city_id' => $profile?->city_id,
+                'city' => $profile?->city?->name,
+                'locality' => $profile?->locality,
                 'commune_id' => $profile?->commune_id,
                 'commune' => $profile?->commune?->name,
                 'quartier_id' => $profile?->quartier_id,
@@ -64,7 +67,7 @@ class ProfileResource extends JsonResource
             $profile?->headline !== null,
             $profile?->bio !== null,
             $profile?->avatar_path !== null,
-            $profile?->commune_id !== null,
+            $profile?->city_id !== null || $profile?->locality !== null,
             $profile?->availability !== null,
             ! empty($profile?->languages),
             $user->skills->isNotEmpty(),

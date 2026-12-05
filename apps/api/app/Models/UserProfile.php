@@ -4,14 +4,17 @@ namespace App\Models;
 
 use App\Enums\Availability;
 use App\Enums\Visibility;
+use App\Models\Concerns\HasLocation;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Facades\Storage;
 
 class UserProfile extends Model
 {
+    use HasLocation;
+
     protected $fillable = [
-        'headline', 'bio', 'birth_date', 'commune_id', 'quartier_id', 'quartier_name',
+        'headline', 'bio', 'birth_date', 'city_id', 'locality', 'commune_id', 'quartier_id', 'quartier_name',
         'availability', 'languages', 'website', 'linkedin_url', 'visibility',
     ];
 
@@ -20,6 +23,8 @@ class UserProfile extends Model
         'bio' => null,
         'avatar_path' => null,
         'birth_date' => null,
+        'city_id' => null,
+        'locality' => null,
         'commune_id' => null,
         'quartier_id' => null,
         'quartier_name' => null,
@@ -51,10 +56,6 @@ class UserProfile extends Model
         return $this->belongsTo(User::class);
     }
 
-    public function commune(): BelongsTo
-    {
-        return $this->belongsTo(Commune::class);
-    }
 
     public function quartier(): BelongsTo
     {

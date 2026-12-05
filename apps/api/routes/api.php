@@ -37,6 +37,7 @@ use App\Http\Controllers\Api\V1\Me\ProfileController;
 use App\Http\Controllers\Api\V1\Me\SkillController;
 use App\Http\Controllers\Api\V1\MeController;
 use App\Http\Controllers\Api\V1\PublicProfileController;
+use App\Http\Controllers\Api\V1\Trainings;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -55,8 +56,10 @@ Route::prefix('v1')->name('v1.')->group(function () {
     Route::get('features', FeatureController::class)->name('features');
 
     Route::prefix('geo')->name('geo.')->group(function () {
+        Route::get('provinces', [GeoController::class, 'provinces'])->name('provinces');
+        Route::get('cities', [GeoController::class, 'cities'])->name('cities');
         Route::get('communes', [GeoController::class, 'communes'])->name('communes');
-        Route::get('communes/{commune}/quartiers', [GeoController::class, 'quartiers'])->name('quartiers');
+        Route::get('communes/{commune}/quartiers', [GeoController::class, 'quartiers'])->whereNumber('commune')->name('quartiers');
     });
 
     // Authentification (module A)
@@ -104,6 +107,19 @@ Route::prefix('v1')->name('v1.')->group(function () {
         Route::get('jobs/{slug}', [JobController::class, 'show'])->where('slug', '[a-z0-9\-]+')->name('jobs.show');
         Route::get('job-categories', [JobController::class, 'categories'])->name('jobs.categories');
     });
+
+    // Formations : catalogue public (cahier §D)
+    Route::middleware('feature:trainings')->group(function () {
+        Route::get('courses', [Trainings\CourseController::class, 'index'])->name('courses.index');
+        Route::get('course-categories', [Trainings\CourseController::class, 'categories'])->name('courses.categories');
+        Route::get('courses/{slug}', [Trainings\CourseController::class, 'show'])->where('slug', '[a-z0-9\-]+')->name('courses.show');
+        Route::get('courses/{slug}/reviews', [Trainings\CourseController::class, 'reviews'])->where('slug', '[a-z0-9\-]+')->name('courses.reviews');
+        Route::get('courses/{slug}/lessons/{lesson}/preview', [Trainings\CourseController::class, 'preview'])->where('slug', '[a-z0-9\-]+')->whereUuid('lesson')->name('courses.preview');
+        Route::get('courses/{slug}/lessons/{lesson}/file', [Trainings\CourseController::class, 'previewFile'])->where('slug', '[a-z0-9\-]+')->whereUuid('lesson')->name('courses.preview-file');
+    });
+
+    // Vérification publique d'une attestation (toujours possible, même si les formations sont fermées).
+    Route::get('certificates/{code}', [Trainings\CertificateController::class, 'verify'])->where('code', '[A-Za-z0-9\-]{8,20}')->middleware('throttle:60,1')->name('certificates.verify');
 
     // Annuaire public des organisations
     Route::get('organizations', [OrganizationController::class, 'index'])->name('organizations.index');
@@ -167,6 +183,14 @@ Route::prefix('v1')->name('v1.')->group(function () {
             Route::get('me/applications/{application:public_id}', [ApplicationController::class, 'show'])->name('me.applications.show');
             Route::post('me/applications/{application:public_id}/withdraw', [ApplicationController::class, 'withdraw'])->name('me.applications.withdraw');
             Route::get('me/saved-jobs', [ApplicationController::class, 'saved'])->name('me.saved-jobs');
+            // Assistants IA : chacun derrière son interrupteur ; 10 demandes par minute au plus.
+            Route::get('ai/status', [\App\Http\Controllers\Api\V1\AI\AssistantController::class, 'status'])->name('ai.status');
+            Route::middleware('throttle:10,1')->group(function () {
+                Route::post('organizations/{organization:public_id}/ai/job-draft', [\App\Http\Controllers\Api\V1\AI\AssistantController::class, 'jobDraft'])->middleware('feature:ai_job_writing')->name('ai.job-draft');
+                Route::post('me/resumes/{resume}/read', [\App\Http\Controllers\Api\V1\AI\AssistantController::class, 'readResume'])->whereNumber('resume')->middleware('feature:ai_cv_parsing')->name('ai.read-resume');
+                Route::post('manage/applications/{application:public_id}/ai-summary', [\App\Http\Controllers\Api\V1\AI\AssistantController::class, 'applicationSummary'])->middleware('feature:ai_application_summary')->name('ai.application-summary');
+            });
+            Route::get('me/job-suggestions', [\App\Http\Controllers\Api\V1\Jobs\SuggestionController::class, 'jobs'])->middleware('feature:ai_matching')->name('me.job-suggestions');
 
             Route::get('me/resumes', [ResumeController::class, 'index'])->name('me.resumes.index');
             Route::post('me/resumes', [ResumeController::class, 'store'])->name('me.resumes.store');
@@ -185,6 +209,7 @@ Route::prefix('v1')->name('v1.')->group(function () {
                 Route::post('close', [JobManageController::class, 'close'])->name('close');
                 Route::get('applications', [ApplicationReviewController::class, 'index'])->name('applications');
                 Route::get('board', [ApplicationReviewController::class, 'board'])->name('board');
+                Route::get('suggested-candidates', [\App\Http\Controllers\Api\V1\Jobs\SuggestionController::class, 'candidates'])->middleware('feature:ai_matching')->name('suggested-candidates');
             });
             Route::get('manage/applications/{application:public_id}', [ApplicationReviewController::class, 'show'])->name('manage.applications.show');
             Route::put('manage/applications/{application:public_id}/status', [ApplicationReviewController::class, 'updateStatus'])->name('manage.applications.status');
@@ -211,6 +236,89 @@ Route::prefix('v1')->name('v1.')->group(function () {
                 Route::post('cancel', [MyInterviewController::class, 'cancel'])->name('cancel');
                 Route::get('qr', [MyInterviewController::class, 'qr'])->middleware('feature:interview_qr_checkin')->name('qr');
             });
+        });
+
+        // Formations (cahier §D) : apprenant
+        Route::middleware('feature:trainings')->group(function () {
+            Route::post('courses/{course}/enroll', [Trainings\LearningController::class, 'enroll'])->whereUuid('course')->middleware('throttle:20,1')->name('courses.enroll');
+            Route::post('courses/{course}/save', [Trainings\CourseController::class, 'save'])->whereUuid('course')->name('courses.save');
+            Route::delete('courses/{course}/save', [Trainings\CourseController::class, 'unsave'])->whereUuid('course')->name('courses.unsave');
+            Route::get('me/saved-courses', [Trainings\CourseController::class, 'saved'])->name('me.saved-courses');
+            Route::get('me/course-suggestions', [Trainings\SuggestionController::class, 'index'])->name('me.course-suggestions');
+            Route::get('me/certificates', [Trainings\LearningController::class, 'certificates'])->name('me.certificates');
+            Route::get('me/enrollments', [Trainings\LearningController::class, 'index'])->name('me.enrollments.index');
+            Route::prefix('me/enrollments/{enrollment}')->name('me.enrollments.')->group(function () {
+                Route::get('/', [Trainings\LearningController::class, 'show'])->name('show');
+                Route::post('cancel', [Trainings\LearningController::class, 'cancel'])->name('cancel');
+                Route::put('review', [Trainings\LearningController::class, 'review'])->name('review');
+                Route::get('lessons/{lesson}', [Trainings\LearningController::class, 'lesson'])->whereUuid('lesson')->name('lesson');
+                Route::get('lessons/{lesson}/file', [Trainings\LearningController::class, 'lessonFile'])->whereUuid('lesson')->name('lesson.file');
+                Route::post('lessons/{lesson}/complete', [Trainings\LearningController::class, 'complete'])->whereUuid('lesson')->name('lesson.complete');
+                Route::post('lessons/{lesson}/attempts', [Trainings\LearningController::class, 'attempt'])->whereUuid('lesson')->middleware('throttle:30,1')->name('lesson.attempt');
+                Route::get('sessions/{session}/qr', [Trainings\LearningController::class, 'qr'])->whereUuid('session')->middleware('feature:training_qr_attendance')->name('session.qr');
+            });
+
+            // Formations : équipe de l'organisme
+            Route::get('organizations/{organization:public_id}/courses', [Trainings\CourseManageController::class, 'index'])->name('organizations.courses.index');
+            Route::post('organizations/{organization:public_id}/courses', [Trainings\CourseManageController::class, 'store'])->name('organizations.courses.store');
+            Route::get('organizations/{organization:public_id}/training-stats', [Trainings\CourseManageController::class, 'organizationStats'])->name('organizations.training-stats');
+
+            Route::prefix('manage/courses/{course:public_id}')->name('manage.courses.')->group(function () {
+                Route::get('/', [Trainings\CourseManageController::class, 'show'])->name('show');
+                Route::put('/', [Trainings\CourseManageController::class, 'update'])->name('update');
+                Route::delete('/', [Trainings\CourseManageController::class, 'destroy'])->name('destroy');
+                Route::post('publish', [Trainings\CourseManageController::class, 'publish'])->name('publish');
+                Route::post('archive', [Trainings\CourseManageController::class, 'archive'])->name('archive');
+                Route::post('cancel', [Trainings\CourseManageController::class, 'cancel'])->name('cancel');
+                Route::post('finalize', [Trainings\CourseManageController::class, 'finalize'])->name('finalize');
+                Route::post('cover', [Trainings\CourseManageController::class, 'cover'])->name('cover');
+                Route::delete('cover', [Trainings\CourseManageController::class, 'removeCover'])->name('cover.destroy');
+                Route::put('instructors', [Trainings\CourseManageController::class, 'instructors'])->name('instructors');
+                Route::get('stats', [Trainings\CourseManageController::class, 'stats'])->name('stats');
+
+                Route::get('content', [Trainings\ContentController::class, 'outline'])->name('content');
+                Route::post('sections', [Trainings\ContentController::class, 'storeSection'])->name('sections.store');
+                Route::post('lessons', [Trainings\ContentController::class, 'storeLesson'])->name('lessons.store');
+                Route::put('order', [Trainings\ContentController::class, 'reorder'])->name('order');
+
+                Route::get('sessions', [Trainings\SessionManageController::class, 'index'])->name('sessions.index');
+                Route::post('sessions', [Trainings\SessionManageController::class, 'store'])->name('sessions.store');
+
+                Route::get('learners', [Trainings\LearnerManageController::class, 'index'])->name('learners');
+                Route::post('assignments', [Trainings\LearnerManageController::class, 'assign'])->name('assignments');
+            });
+
+            Route::put('manage/sections/{section}', [Trainings\ContentController::class, 'updateSection'])->whereNumber('section')->name('manage.sections.update');
+            Route::delete('manage/sections/{section}', [Trainings\ContentController::class, 'destroySection'])->whereNumber('section')->name('manage.sections.destroy');
+
+            Route::prefix('manage/lessons/{lesson:public_id}')->name('manage.lessons.')->group(function () {
+                Route::put('/', [Trainings\ContentController::class, 'updateLesson'])->name('update');
+                Route::delete('/', [Trainings\ContentController::class, 'destroyLesson'])->name('destroy');
+                Route::get('file', [Trainings\ContentController::class, 'downloadFile'])->name('file');
+                Route::post('file', [Trainings\ContentController::class, 'uploadFile'])->name('file.store');
+                Route::delete('file', [Trainings\ContentController::class, 'removeFile'])->name('file.destroy');
+                Route::put('questions', [Trainings\ContentController::class, 'questions'])->name('questions');
+                Route::post('ai-quiz', [Trainings\ContentController::class, 'aiQuiz'])->middleware(['feature:ai_course_assistant', 'throttle:10,1'])->name('ai-quiz');
+            });
+
+            Route::post('manage/sessions/check-in', [Trainings\SessionManageController::class, 'checkIn'])
+                ->middleware(['feature:training_qr_attendance', 'throttle:auth-verify'])->name('manage.sessions.check-in');
+            Route::prefix('manage/sessions/{session:public_id}')->name('manage.sessions.')->group(function () {
+                Route::put('/', [Trainings\SessionManageController::class, 'update'])->name('update');
+                Route::post('cancel', [Trainings\SessionManageController::class, 'cancel'])->name('cancel');
+                Route::get('attendance', [Trainings\SessionManageController::class, 'roster'])->name('roster');
+                Route::post('attendance', [Trainings\SessionManageController::class, 'mark'])->name('mark');
+            });
+
+            Route::prefix('manage/enrollments/{enrollment:public_id}')->name('manage.enrollments.')->group(function () {
+                Route::get('/', [Trainings\LearnerManageController::class, 'show'])->name('show');
+                Route::post('confirm-payment', [Trainings\LearnerManageController::class, 'confirmPayment'])->name('confirm-payment');
+                Route::post('waive', [Trainings\LearnerManageController::class, 'waive'])->name('waive');
+                Route::post('refunded', [Trainings\LearnerManageController::class, 'refunded'])->name('refunded');
+                Route::post('cancel', [Trainings\LearnerManageController::class, 'cancel'])->name('cancel');
+                Route::post('certificate', [Trainings\LearnerManageController::class, 'issueCertificate'])->name('certificate');
+            });
+            Route::post('manage/certificates/{code}/revoke', [Trainings\LearnerManageController::class, 'revokeCertificate'])->where('code', '[A-Za-z0-9\-]{8,20}')->name('manage.certificates.revoke');
         });
 
         // Gestion d'une organisation par ses membres (identifiant public UUID)
@@ -262,6 +370,15 @@ Route::prefix('v1')->name('v1.')->group(function () {
             Route::post('{report}/handle', [Admin\ReportAdminController::class, 'handle'])->whereNumber('report')->name('handle');
         });
 
+        Route::middleware('can:geo.manage')->prefix('geo')->name('geo.')->group(function () {
+            Route::post('cities', [Admin\GeoAdminController::class, 'storeCity'])->name('cities.store');
+            Route::put('cities/{city}', [Admin\GeoAdminController::class, 'updateCity'])->whereNumber('city')->name('cities.update');
+            Route::post('cities/{city}/communes', [Admin\GeoAdminController::class, 'storeCommune'])->whereNumber('city')->name('communes.store');
+            Route::put('communes/{commune}', [Admin\GeoAdminController::class, 'updateCommune'])->whereNumber('commune')->name('communes.update');
+            Route::post('communes/{commune}/quartiers', [Admin\GeoAdminController::class, 'storeQuartiers'])->whereNumber('commune')->name('quartiers.store');
+            Route::put('quartiers/{quartier}', [Admin\GeoAdminController::class, 'updateQuartier'])->whereNumber('quartier')->name('quartiers.update');
+        });
+
         Route::get('audit-logs', [Admin\AuditLogController::class, 'index'])->middleware('can:audit.view')->name('audit-logs');
 
         Route::middleware('can:organizations.verify')->prefix('organizations')->name('organizations.')->group(function () {
@@ -271,9 +388,19 @@ Route::prefix('v1')->name('v1.')->group(function () {
             Route::post('{organization:public_id}/verification/reject', [OrganizationAdminController::class, 'reject'])->whereUuid('organization')->name('reject');
         });
 
+        Route::get('jobs/review', [JobModerationController::class, 'reviewQueue'])->middleware('can:jobs.moderate')->name('jobs.review');
+
         Route::middleware('can:jobs.moderate')->prefix('jobs/{job:public_id}')->name('jobs.')->group(function () {
+            Route::post('review/clear', [JobModerationController::class, 'clearReview'])->name('review.clear');
             Route::post('suspend', [JobModerationController::class, 'suspend'])->name('suspend');
             Route::post('restore', [JobModerationController::class, 'restore'])->name('restore');
+        });
+
+        Route::middleware('can:content.moderate')->group(function () {
+            Route::get('courses', [Admin\CourseAdminController::class, 'index'])->name('courses.index');
+            Route::post('courses/{course:public_id}/suspend', [Admin\CourseAdminController::class, 'suspend'])->name('courses.suspend');
+            Route::post('courses/{course:public_id}/restore', [Admin\CourseAdminController::class, 'restore'])->name('courses.restore');
+            Route::post('course-reviews/{review}/visibility', [Admin\CourseAdminController::class, 'hideReview'])->whereNumber('review')->name('course-reviews.visibility');
         });
 
         Route::middleware('can:organizations.manage')->prefix('organizations/{organization:public_id}')->name('organizations.')->group(function () {

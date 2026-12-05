@@ -9,13 +9,16 @@ import { useAction } from '@/hooks/use-action'
 import { api } from '@/lib/api/client'
 import { formatDate } from '@/lib/format'
 import type { Resume } from '@/lib/types/applications'
+import { useSession } from '@/components/providers/session-provider'
 import { ConfirmDialog } from './confirm-dialog'
+import { ResumeReader } from './resume-reader'
 import { primaryButton } from './ui'
 
 const size = (bytes: number) => (bytes > 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} Mo` : `${Math.round(bytes / 1024)} Ko`)
 
 export function ResumeManager({ resumes }: { resumes: Resume[] }) {
   const router = useRouter()
+  const { enabled } = useSession()
   const input = React.useRef<HTMLInputElement>(null)
   const upload = useAction()
   const action = useAction()
@@ -70,7 +73,8 @@ export function ResumeManager({ resumes }: { resumes: Resume[] }) {
               <p className="truncate text-sm font-bold">{resume.title ?? resume.original_name}{resume.is_default && <span className="ml-2 rounded-md bg-secondary px-2 py-0.5 text-xs font-semibold text-primary">Par défaut</span>}</p>
               <p className="mt-1 text-xs text-muted-foreground">{resume.original_name} · {size(resume.size)} · ajouté le {formatDate(resume.uploaded_at)}</p>
             </div>
-            <div className="flex gap-1">
+            <div className="flex flex-wrap items-center justify-end gap-1">
+              {enabled('ai_cv_parsing') && /\.(pdf|docx)$/i.test(resume.original_name) && <ResumeReader resumeId={resume.id} />}
               {!resume.is_default && <button type="button" onClick={() => makeDefault(resume)} title="Utiliser par défaut" aria-label="Utiliser par défaut" className="rounded-lg p-2 text-muted-foreground hover:bg-muted hover:text-primary"><Star size={16} /></button>}
               <a href={`/bff/me/resumes/${resume.id}`} title="Télécharger" aria-label="Télécharger" className="rounded-lg p-2 text-muted-foreground hover:bg-muted hover:text-primary"><Download size={16} /></a>
               <button type="button" onClick={() => { action.setError(null); setDeleting(resume) }} title="Supprimer" aria-label="Supprimer" className="rounded-lg p-2 text-muted-foreground hover:bg-destructive/5 hover:text-destructive"><Trash2 size={16} /></button>

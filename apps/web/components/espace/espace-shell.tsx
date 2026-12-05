@@ -3,8 +3,8 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import {
-  ArrowLeft, Bell, BookOpen, BookmarkCheck, BriefcaseBusiness, CalendarDays, CircleHelp, FileText, GraduationCap,
-  BadgeCheck, Building2, Flag, LayoutDashboard, MailOpen, Menu, Plus, ScrollText, Settings, ShieldCheck, Sparkles, ToggleRight, UserRound, UsersRound, type LucideIcon,
+  ArrowLeft, Award, Bell, BookOpen, BookmarkCheck, BriefcaseBusiness, CalendarDays, CircleHelp, FileText, GraduationCap,
+  BadgeCheck, Building2, Flag, LayoutDashboard, MailOpen, MapPinned, Menu, Plus, ScrollText, Settings, ShieldAlert, ShieldCheck, Sparkles, ToggleRight, UserRound, UsersRound, type LucideIcon,
 } from 'lucide-react'
 import { Logo } from '@/components/layout/logo'
 import { NotificationBell } from '@/components/layout/notification-bell'
@@ -16,7 +16,7 @@ import type { NavIcon, NavSection } from '@/lib/espace-nav'
 const ICONS: Record<NavIcon, LucideIcon> = {
   dashboard: LayoutDashboard, bell: Bell, applications: FileText, saved: BookmarkCheck, profile: UserRound, interviews: CalendarDays,
   experiences: BriefcaseBusiness, education: GraduationCap, skills: Sparkles, documents: BookOpen, settings: Settings, security: ShieldCheck, organization: Building2, plus: Plus, invitations: MailOpen,
-  users: UsersRound, verification: BadgeCheck, reports: Flag, switches: ToggleRight, audit: ScrollText, admin: ShieldCheck,
+  users: UsersRound, verification: BadgeCheck, reports: Flag, switches: ToggleRight, audit: ScrollText, admin: ShieldCheck, moderation: ShieldAlert, map: MapPinned, trainings: GraduationCap, certificate: Award,
 }
 
 const link = 'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-primary aria-[current=page]:bg-secondary aria-[current=page]:font-semibold aria-[current=page]:text-primary'

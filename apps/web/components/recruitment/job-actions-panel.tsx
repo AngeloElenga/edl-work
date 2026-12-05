@@ -3,7 +3,7 @@
 import * as React from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { ExternalLink, Lock, Send, Trash2, UsersRound } from 'lucide-react'
+import { ExternalLink, Lock, Send, Sparkles, Trash2, UsersRound } from 'lucide-react'
 import { ConfirmDialog } from '@/components/espace/confirm-dialog'
 import { primaryButton } from '@/components/espace/ui'
 import { Alert } from '@/components/ui/alert'
@@ -33,6 +33,7 @@ export function JobActionsPanel({ organizationId, job }: { organizationId: strin
       <div className="mt-5 flex flex-col gap-2">
         {job.status === 'draft' && <button type="button" onClick={publish} disabled={pending} className={primaryButton}>{pending ? <Spinner /> : <Send size={16} />} Publier l’offre</button>}
         <Link href={`${base}/offres/${job.id}/candidatures`} className="inline-flex items-center justify-center gap-2 rounded-lg border border-border px-4 py-3 text-sm font-semibold hover:bg-muted"><UsersRound size={16} />Candidatures ({job.applications_count ?? 0})</Link>
+        {job.status === 'published' && <Link href={`${base}/offres/${job.id}/suggestions`} className="inline-flex items-center justify-center gap-2 rounded-lg border border-border px-4 py-3 text-sm font-semibold hover:bg-muted"><Sparkles size={16} />Candidats suggérés</Link>}
         {job.status === 'published' && <Link href={`/emplois/${job.slug}`} target="_blank" className="inline-flex items-center justify-center gap-2 rounded-lg border border-border px-4 py-3 text-sm font-semibold hover:bg-muted"><ExternalLink size={16} />Voir l’offre publiée</Link>}
         {job.status === 'published' && <button type="button" onClick={() => setConfirm('close')} className="inline-flex items-center justify-center gap-2 rounded-lg px-4 py-3 text-sm font-semibold text-muted-foreground hover:bg-muted"><Lock size={16} />Clôturer l’offre</button>}
         {job.status === 'draft' && <button type="button" onClick={() => setConfirm('delete')} className="inline-flex items-center justify-center gap-2 rounded-lg px-4 py-3 text-sm font-semibold text-destructive hover:bg-destructive/5"><Trash2 size={16} />Supprimer le brouillon</button>}

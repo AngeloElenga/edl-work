@@ -8,6 +8,7 @@ use App\Enums\EducationLevel;
 use App\Enums\WorkplaceType;
 use App\Exceptions\ApiException;
 use App\Http\Controllers\Controller;
+use App\Services\Matching\MatchingService;
 use App\Http\Resources\JobOfferResource;
 use App\Http\Responses\ApiResponse;
 use App\Models\JobCategory;
@@ -30,6 +31,8 @@ class JobController extends Controller
             'contract_type' => ['nullable', Rule::enum(ContractType::class)],
             'workplace_type' => ['nullable', Rule::enum(WorkplaceType::class)],
             'education_level' => ['nullable', Rule::enum(EducationLevel::class)],
+            'province_id' => ['nullable', 'integer'],
+            'city_id' => ['nullable', 'integer'],
             'commune_id' => ['nullable', 'integer'],
             'organization' => ['nullable', 'string', 'max:170'],
             'salary_min' => ['nullable', 'integer', 'min:0'],
@@ -49,7 +52,7 @@ class JobController extends Controller
 
         $query = JobOffer::query()
             ->open()
-            ->with(['organization', 'category', 'commune', 'quartier', 'skills'])
+            ->with(['organization', 'category', 'city', 'commune', 'quartier', 'skills'])
             ->when($request->filled('q'), function ($query) use ($request) {
                 $term = '%'.addcslashes($request->string('q')->toString(), '%_').'%';
                 $query->where(fn ($q) => $q->where('title', 'like', $term)->orWhere('description', 'like', $term));
@@ -58,6 +61,13 @@ class JobController extends Controller
             ->when($request->filled('contract_type'), fn ($q) => $q->where('contract_type', $request->string('contract_type')))
             ->when($request->filled('workplace_type'), fn ($q) => $q->where('workplace_type', $request->string('workplace_type')))
             ->when($request->filled('education_level'), fn ($q) => $q->where('education_level', $request->string('education_level')))
+            // Une ville ou une province : les postes en télétravail restent proposés, ils sont accessibles de partout.
+            ->when($request->filled('city_id'), fn ($q) => $q->where(fn ($w) => $w
+                ->where('city_id', $request->integer('city_id'))
+                ->orWhere('workplace_type', WorkplaceType::Remote->value)))
+            ->when($request->filled('province_id') && ! $request->filled('city_id'), fn ($q) => $q->where(fn ($w) => $w
+                ->whereHas('city', fn ($c) => $c->where('province_id', $request->integer('province_id')))
+                ->orWhere('workplace_type', WorkplaceType::Remote->value)))
             ->when($request->filled('commune_id'), fn ($q) => $q->where('commune_id', $request->integer('commune_id')))
             ->when($request->filled('organization'), fn ($q) => $q->whereHas('organization', fn ($o) => $o->where('slug', $request->string('organization'))))
             ->when($request->filled('salary_min'), fn ($q) => $q
@@ -93,7 +103,7 @@ class JobController extends Controller
         $job = JobOffer::query()
             ->open()
             ->where('slug', $slug)
-            ->with(['organization', 'category', 'commune', 'quartier', 'skills'])
+            ->with(['organization', 'category', 'city', 'commune', 'quartier', 'skills'])
             ->firstOrFail();
 
         $job->increment('views_count');
@@ -103,6 +113,13 @@ class JobController extends Controller
             'saved' => $user->savedJobs()->whereKey($job->id)->exists(),
             'applied' => $job->applications()->where('user_id', $user->id)->exists(),
         ] : [];
+
+        // Correspondance avec son propre profil (pas pour l'équipe d'administration).
+        $features = app(Features::class);
+        if ($user && ! $user->isStaff() && $features->enabled('ai_matching', $user)) {
+            $user->load(['profile', 'skills', 'experiences', 'educations']);
+            $extra['match'] = app(MatchingService::class)->match($user, $job, $features->enabled('geo_travel_time', $user));
+        }
 
         return ApiResponse::success([...(new JobOfferResource($job))->resolve($request), ...$extra]);
     }

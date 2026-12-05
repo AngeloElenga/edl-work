@@ -9,6 +9,7 @@ import { formatDateTime } from '@/lib/format'
 import { serverData } from '@/lib/server/api'
 import { getManagedOrganization } from '@/lib/server/organization'
 import type { ManagedInterview } from '@/lib/types/recruitment'
+import { placeLabel } from '@/lib/geo'
 
 export const metadata: Metadata = { title: 'Entretien' }
 
@@ -19,7 +20,7 @@ export default async function ManagedInterviewPage({ params }: { params: Promise
     serverData<ManagedInterview>(`/manage/interviews/${encodeURIComponent(interviewId)}`),
   ])
   if (!organization || !interview) notFound()
-  const place = [interview.location.address, interview.location.commune].filter(Boolean).join(', ')
+  const place = placeLabel(interview.location, { address: true })
 
   return (
     <>

@@ -3,17 +3,21 @@
 namespace App\Models;
 
 use App\Enums\EmploymentType;
+use App\Models\Concerns\HasLocation;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Experience extends Model
 {
+    use HasLocation;
+
     protected $fillable = [
-        'position', 'company_name', 'commune_id', 'location', 'employment_type',
+        'position', 'company_name', 'city_id', 'commune_id', 'location', 'employment_type',
         'description', 'start_date', 'end_date', 'is_current',
     ];
 
     protected $attributes = [
+        'city_id' => null,
         'commune_id' => null,
         'location' => null,
         'employment_type' => null,
@@ -49,8 +53,8 @@ class Experience extends Model
         return $this->belongsTo(User::class);
     }
 
-    public function commune(): BelongsTo
+    protected function locationColumns(): array
     {
-        return $this->belongsTo(Commune::class);
+        return [];
     }
 }
