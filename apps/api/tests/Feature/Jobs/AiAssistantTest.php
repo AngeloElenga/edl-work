@@ -110,8 +110,8 @@ class AiAssistantTest extends JobTestCase
 
         $this->assertDatabaseHas('ai_requests', ['provider' => 'gemini', 'status' => 'failed']);
         $this->assertDatabaseHas('ai_requests', ['provider' => 'groq', 'status' => 'ok', 'model' => 'groq-test']);
-        // Gemini saturé : trois essais (dont deux nouvelles tentatives) avant le secours.
-        Http::assertSentCount(4);
+        // Gemini saturé : deux essais (une nouvelle tentative) avant le secours.
+        Http::assertSentCount(3);
         Http::assertSent(fn ($request) => str_contains($request->url(), 'generativelanguage') && $request['reasoning_effort'] === 'low' && $request->hasHeader('Authorization', 'Bearer gemini-test'));
     }
 

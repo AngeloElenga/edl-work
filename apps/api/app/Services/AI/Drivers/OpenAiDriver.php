@@ -38,7 +38,7 @@ class OpenAiDriver implements AiDriver
             $payload['reasoning_effort'] = $config['reasoning_effort'];
         }
 
-        // Délai de connexion court et deux nouvelles tentatives si le service est saturé (429, 503) :
+        // Délai de connexion court et une nouvelle tentative si le service est saturé (429, 503) :
         // au-delà, on passe vite au fournisseur de secours.
         $response = Http::withToken((string) ($config['key'] ?? ''))
             ->connectTimeout(8)
