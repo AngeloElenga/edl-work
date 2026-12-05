@@ -12,6 +12,7 @@ import { useAction } from '@/hooks/use-action'
 import { api } from '@/lib/api/client'
 import { CERTIFICATE_TYPES, COURSE_FORMATS, COURSE_LEVELS, LANGUAGES } from '@/lib/trainings'
 import type { ManagedCourse } from '@/lib/types/trainings'
+import { toast } from '@/lib/toast'
 
 const card = 'rounded-xl border border-border bg-card p-5 sm:p-6'
 
@@ -19,7 +20,6 @@ const card = 'rounded-xl border border-border bg-card p-5 sm:p-6'
 export function CourseForm({ organizationId, course, categories }: { organizationId: string; course?: ManagedCourse; categories: { id: number; name: string }[] }) {
   const router = useRouter()
   const { pending, error, run } = useAction()
-  const [saved, setSaved] = React.useState(false)
   const [form, setForm] = React.useState({
     title: course?.title ?? '',
     summary: course?.summary ?? '',
@@ -46,7 +46,6 @@ export function CourseForm({ organizationId, course, categories }: { organizatio
   const [skillInput, setSkillInput] = React.useState('')
 
   const set = (name: keyof typeof form) => (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
-    setSaved(false)
     const value = event.target.type === 'checkbox' ? (event.target as HTMLInputElement).checked : event.target.value
     setForm((current) => ({ ...current, [name]: value }))
   }
@@ -87,7 +86,7 @@ export function CourseForm({ organizationId, course, categories }: { organizatio
     run(async () => {
       if (course) {
         await api.put(`/manage/courses/${course.id}`, body)
-        setSaved(true)
+        toast.success('Formation enregistrée.')
         router.refresh()
       } else {
         const created = await api.post<{ data: { id: string } }>(`/organizations/${organizationId}/courses`, body)
@@ -102,11 +101,10 @@ export function CourseForm({ organizationId, course, categories }: { organizatio
   return (
     <form onSubmit={submit} className="space-y-5" noValidate>
       {error && <Alert tone="error">{Object.keys(error.errors).length ? 'Certains champs sont à corriger.' : error.message}</Alert>}
-      {saved && <Alert tone="success">Formation enregistrée.</Alert>}
 
       <section className={card}>
         <h2 className="text-lg font-bold">La formation</h2>
-        <div className="mt-5 grid gap-4 sm:grid-cols-2">
+        <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Titre" htmlFor="title" error={err('title')} className="sm:col-span-2"><Input {...fieldProps('title', err('title'))} value={form.title} onChange={set('title')} maxLength={150} placeholder="Ex. Comptabilité OHADA pour débutants" /></Field>
           <Field label="Résumé" htmlFor="summary" error={err('summary')} hint="Une ou deux phrases affichées dans le catalogue." className="sm:col-span-2"><Input {...fieldProps('summary', err('summary'))} value={form.summary} onChange={set('summary')} maxLength={300} /></Field>
           <Field label="Description" htmlFor="description" error={err('description')} className="sm:col-span-2"><Textarea {...fieldProps('description', err('description'))} value={form.description} onChange={set('description')} rows={6} maxLength={20000} /></Field>
@@ -148,7 +146,7 @@ export function CourseForm({ organizationId, course, categories }: { organizatio
         <h2 className="text-lg font-bold">Modalité et accès</h2>
         <fieldset className="mt-5">
           <legend className="text-sm font-semibold">Modalité</legend>
-          <div className="mt-2 grid gap-2 sm:grid-cols-3">
+          <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-3">
             {COURSE_FORMATS.map((item) => (
               <label key={item.value} className={`cursor-pointer rounded-lg border p-3 text-sm ${form.format === item.value ? 'border-primary bg-secondary' : 'border-border hover:bg-muted'}`}>
                 <input type="radio" name="format" value={item.value} checked={form.format === item.value} onChange={set('format')} className="sr-only" />
@@ -158,7 +156,7 @@ export function CourseForm({ organizationId, course, categories }: { organizatio
             ))}
           </div>
         </fieldset>
-        <div className="mt-5 grid gap-4 sm:grid-cols-2">
+        <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Ouverte à" htmlFor="visibility" error={err('visibility')} hint={form.visibility === 'internal' ? 'Invisible du catalogue : vous inscrivez vous-même les membres de l’organisation.' : undefined}>
             <Select {...fieldProps('visibility', err('visibility'))} value={form.visibility} onChange={set('visibility')}>
               <option value="public">Tout le monde (catalogue)</option>
@@ -172,7 +170,7 @@ export function CourseForm({ organizationId, course, categories }: { organizatio
           <input type="checkbox" checked={form.paid} onChange={set('paid')} className="size-4 accent-primary" />Formation payante
         </label>
         {form.paid && (
-          <div className="mt-3 grid gap-4 sm:grid-cols-2">
+          <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label="Prix" htmlFor="price_amount" error={err('price_amount')}><Input {...fieldProps('price_amount', err('price_amount'))} type="number" min={1} value={form.price_amount} onChange={set('price_amount')} /></Field>
             <Field label="Devise" htmlFor="price_currency" error={err('price_currency')}>
               <Select {...fieldProps('price_currency', err('price_currency'))} value={form.price_currency} onChange={set('price_currency')}><option value="USD">USD</option><option value="CDF">CDF</option></Select>
@@ -184,7 +182,7 @@ export function CourseForm({ organizationId, course, categories }: { organizatio
 
       <section className={card}>
         <h2 className="text-lg font-bold">Attestation</h2>
-        <div className="mt-5 grid gap-4 sm:grid-cols-2">
+        <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Type d’attestation" htmlFor="certificate_type" error={err('certificate_type')} hint={CERTIFICATE_TYPES.find((item) => item.value === form.certificate_type)?.hint} className="sm:col-span-2">
             <Select {...fieldProps('certificate_type', err('certificate_type'))} value={form.certificate_type} onChange={set('certificate_type')}>
               {certificates.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}

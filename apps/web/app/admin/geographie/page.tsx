@@ -27,7 +27,7 @@ export default async function GeographyAdminPage() {
         title="Villes et quartiers"
         description={`${provinces.length} provinces, ${cities.length} villes et cités. Complétez les communes et quartiers au fur et à mesure ; une localité absente peut toujours être saisie librement par les utilisateurs.`}
       />
-      <div className="grid gap-5 xl:grid-cols-[1fr_380px]">
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-[1fr_380px]">
         <div className="space-y-4">
           {citiesByProvince(cities).map((group) => (
             <section key={group.province} className="rounded-xl border border-border bg-card p-5">

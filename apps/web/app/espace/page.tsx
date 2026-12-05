@@ -79,7 +79,7 @@ export default async function EspacePage({ searchParams }: { searchParams: Promi
             <Link href="/espace/organisations/nouvelle" className="shrink-0 text-sm font-semibold text-primary">Ajouter</Link>
           </div>
           {organizations && organizations.length > 0 ? (
-            <div className="mt-5 grid gap-3 md:grid-cols-2">
+            <div className="mt-5 grid grid-cols-1 gap-3 md:grid-cols-2">
               {organizations.map((organization) => (
                 <Link key={organization.id} href={`/espace/organisations/${organization.id}`} className="flex items-center gap-3 rounded-lg border border-border p-4 hover:bg-muted/60">
                   <OrganizationLogo name={organization.name} url={organization.logo_url} className="size-11" />
@@ -101,7 +101,7 @@ export default async function EspacePage({ searchParams }: { searchParams: Promi
             <Link href="/espace/enseignement" className="shrink-0 text-sm font-semibold text-primary">Tout voir</Link>
           </div>
           {teaching?.data.length ? (
-            <div className="mt-5 grid gap-3 md:grid-cols-2">
+            <div className="mt-5 grid grid-cols-1 gap-3 md:grid-cols-2">
               {teaching.data.slice(0, 4).map((course) => (
                 <Link key={course.id} href={`/espace/organisations/${course.organization.id}/formations/${course.id}`} className="rounded-lg border border-border p-4 hover:bg-muted/60">
                   <span className="block truncate text-sm font-bold">{course.title}</span>
@@ -122,7 +122,7 @@ export default async function EspacePage({ searchParams }: { searchParams: Promi
             <div><h2 className="text-lg font-bold">Mes formations en cours</h2><p className="mt-1 text-sm text-muted-foreground">Reprenez là où vous vous êtes arrêté.</p></div>
             <Link href="/espace/formations" className="shrink-0 text-sm font-semibold text-primary">Tout voir</Link>
           </div>
-          <div className="mt-5 grid gap-3 md:grid-cols-2">
+          <div className="mt-5 grid grid-cols-1 gap-3 md:grid-cols-2">
             {trainings.data.slice(0, 4).map((enrollment) => (
               <Link key={enrollment.id} href={`/espace/formations/${enrollment.id}`} className="rounded-lg border border-border p-4 hover:bg-muted/60">
                 <span className="block truncate text-sm font-bold">{enrollment.course.title}</span>
@@ -135,7 +135,7 @@ export default async function EspacePage({ searchParams }: { searchParams: Promi
       )}
 
       {candidate && <>
-      <div className="mt-7 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="mt-7 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {stats.map(({ label, value, icon: Icon, href, note }) => (
           <Link href={href} key={label} className="group rounded-xl border border-border bg-card p-5 transition-shadow hover:shadow-lg hover:shadow-primary/5">
             <div className="flex items-center justify-between">
@@ -149,7 +149,7 @@ export default async function EspacePage({ searchParams }: { searchParams: Promi
         ))}
       </div>
 
-      <div className="mt-7 grid items-start gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(290px,1fr)]">
+      <div className="mt-7 grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(290px,1fr)]">
         <section className="rounded-xl border border-border bg-card">
           <div className="flex items-start justify-between gap-4 border-b border-border p-5 sm:p-6">
             <div>

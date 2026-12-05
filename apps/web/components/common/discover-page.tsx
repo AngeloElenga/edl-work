@@ -21,7 +21,7 @@ export function DiscoverPage({ kind }: { kind: DiscoverKind }) {
           <>
             <h2 className="text-2xl font-bold">Aperçu des formations</h2>
             <p className="mt-2 text-sm text-muted-foreground">Le catalogue ouvrira prochainement ; les inscriptions ne sont pas encore possibles.</p>
-            <div className="mt-6 grid gap-4 md:grid-cols-3">
+            <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-3">
               {PREVIEW_COURSES.map((course) => (
                 <article key={course.title} className="rounded-xl border border-border bg-card p-6">
                   <BookOpen className="text-primary" />

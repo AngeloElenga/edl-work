@@ -14,6 +14,7 @@ import { api } from '@/lib/api/client'
 import { formatDate } from '@/lib/format'
 import type { FeatureSwitch } from '@/lib/types/admin'
 import { cn } from '@/lib/utils'
+import { toast } from '@/lib/toast'
 
 const MODES = [
   { value: 'off', label: 'Coupée' },
@@ -40,6 +41,7 @@ export function FeatureSwitches({ switches }: { switches: FeatureSwitch[] }) {
       await api.put(`/admin/features/${target!.feature.key}`, { mode: target!.mode, reason })
       setTarget(null)
       setReason('')
+      toast.success('Interrupteur mis à jour.')
       router.refresh()
     })
   }
@@ -58,6 +60,7 @@ export function FeatureSwitches({ switches }: { switches: FeatureSwitch[] }) {
       await api.post(`/admin/features/${pilotOf!.key}/pilot`, { edl_id: edlId.trim().toUpperCase() })
       setEdlId('')
       await openPilot(pilotOf!)
+      toast.success('Compte pilote ajouté.')
       router.refresh()
     })
   }
@@ -65,6 +68,7 @@ export function FeatureSwitches({ switches }: { switches: FeatureSwitch[] }) {
   const removePilot = (id: string) => pilot.run(async () => {
     await api.delete(`/admin/features/${pilotOf!.key}/pilot/${id}`)
     setAccounts(accounts.filter((item) => item.edl_id !== id))
+    toast.success('Compte pilote retiré.')
     router.refresh()
   })
 

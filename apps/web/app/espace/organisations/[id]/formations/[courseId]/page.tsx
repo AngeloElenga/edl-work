@@ -33,7 +33,7 @@ export default async function CourseOverviewPage({ params }: { params: Promise<{
   const revenue = Object.entries(stats?.revenue ?? {}).map(([currency, amount]) => formatMoney(amount, currency as 'USD' | 'CDF')).join(' · ')
 
   return (
-    <div className="grid items-start gap-5 xl:grid-cols-[1.6fr_1fr]">
+    <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[1.6fr_1fr]">
       <div className="space-y-5">
         {manager && (
           <Section title="Publication" description={course!.status === 'draft' ? 'Ajoutez le contenu (et les séances), puis publiez.' : undefined}>
@@ -42,7 +42,7 @@ export default async function CourseOverviewPage({ params }: { params: Promise<{
         )}
         {stats && (
           <Section title="Indicateurs">
-            <div className="mt-4 grid gap-3 sm:grid-cols-3">
+            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
               <Figure label="Apprenants" value={stats.learners} />
               <Figure label="En cours" value={stats.active} />
               <Figure label="Terminé" value={`${stats.completed}${stats.completion_rate !== null ? ` (${stats.completion_rate} %)` : ''}`} />

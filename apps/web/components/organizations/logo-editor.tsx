@@ -7,6 +7,7 @@ import { OrganizationLogo } from '@/components/jobs/organization-logo'
 import { Spinner } from '@/components/ui/spinner'
 import { useAction } from '@/hooks/use-action'
 import { api } from '@/lib/api/client'
+import { toast } from '@/lib/toast'
 
 export function LogoEditor({ organizationId, name, url }: { organizationId: string; name: string; url: string | null }) {
   const router = useRouter()
@@ -17,10 +18,11 @@ export function LogoEditor({ organizationId, name, url }: { organizationId: stri
     const form = new FormData()
     form.append('logo', file)
     await api.post(`/organizations/${organizationId}/logo`, form)
+    toast.success('Logo mis à jour.')
     router.refresh()
   })
 
-  const remove = () => run(async () => { await api.delete(`/organizations/${organizationId}/logo`); router.refresh() })
+  const remove = () => run(async () => { await api.delete(`/organizations/${organizationId}/logo`); toast.success('Logo retiré.'); router.refresh() })
 
   return (
     <div className="flex flex-wrap items-center gap-4">

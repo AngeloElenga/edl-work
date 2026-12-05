@@ -53,7 +53,7 @@ export default async function EnrollmentPage({ params }: { params: Promise<{ id:
       {detail.payment_instructions && <Alert tone="info" className="mb-5">{detail.payment_instructions}</Alert>}
       {enrollment.status === 'cancelled' && <Alert tone="error" className="mb-5">Inscription annulée{enrollment.cancel_reason ? ` : ${enrollment.cancel_reason}` : '.'} {enrollment.payment_status === 'refund_due' && 'Un remboursement est à effectuer par l’organisme.'}{enrollment.payment_status === 'refunded' && 'L’organisme indique vous avoir remboursé.'}</Alert>}
 
-      <div className="grid items-start gap-5 lg:grid-cols-[1.6fr_1fr]">
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[1.6fr_1fr]">
         <div className="space-y-5">
           {detail.lessons.length > 0 && (
             <Section title="Programme" description={`${eligibility.lessons.done} leçon${eligibility.lessons.done > 1 ? 's' : ''} terminée${eligibility.lessons.done > 1 ? 's' : ''} sur ${eligibility.lessons.total}`}

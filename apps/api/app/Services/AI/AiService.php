@@ -98,7 +98,7 @@ class AiService
 
         return match ($provider) {
             'anthropic' => app(AnthropicDriver::class),
-            'openai', 'gemini', 'grok' => new OpenAiDriver($provider),
+            'openai', 'gemini', 'groq', 'grok' => new OpenAiDriver($provider),
             default => null,
         };
     }

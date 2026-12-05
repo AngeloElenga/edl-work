@@ -99,7 +99,7 @@ export default async function MyTrainingsPage({ searchParams }: { searchParams: 
         <section className="mt-6">
           <h2 className="flex items-center gap-2 text-lg font-bold"><Lightbulb size={19} className="text-primary" />Formations pour vos objectifs</h2>
           <p className="mt-1 text-sm text-muted-foreground">Compétences demandées par les offres que vous suivez et qui manquent encore à votre profil.</p>
-          <div className="mt-4 grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="mt-4 grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
             {suggestions.map((course) => (
               <div key={course.id} className="flex flex-col gap-2">
                 <CourseCard course={course} />

@@ -24,6 +24,8 @@
   --inverse: #070e1a; --inverse-foreground: #e6edf7; --hero: #0f1c31; }
 @layer base { * { @apply border-border; } body { @apply bg-background text-foreground font-sans antialiased; } button, a, input, select { @apply outline-ring/50; } }
 html { scroll-behavior: smooth; }
+/* Filet de sécurité : un élément trop large ne doit jamais faire dézoomer la page sur téléphone. */
+html, body { overflow-x: clip; }
 .container-site { width: min(100% - 3rem, 1240px); margin-inline: auto; }
 @media (max-width: 640px) { .container-site { width: min(100% - 2rem, 1240px); } }
 

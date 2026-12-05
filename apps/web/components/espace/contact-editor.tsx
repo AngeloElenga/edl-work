@@ -5,12 +5,12 @@ import { useRouter } from 'next/navigation'
 import { BadgeCheck, Mail, Phone } from 'lucide-react'
 import { CodeInput } from '@/components/auth/code-input'
 import { DevCode } from '@/components/auth/dev-code'
-import { Alert } from '@/components/ui/alert'
 import { Input } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
 import { useAction } from '@/hooks/use-action'
 import { api } from '@/lib/api/client'
 import { primaryButton } from './ui'
+import { toast } from '@/lib/toast'
 
 /** Ajout ou changement d'une coordonnée : un code est envoyé à la nouvelle adresse ou au nouveau numéro. */
 export function ContactEditor({ type, value, verified }: { type: 'email' | 'phone'; value: string | null; verified: boolean }) {
@@ -21,7 +21,6 @@ export function ContactEditor({ type, value, verified }: { type: 'email' | 'phon
   const [code, setCode] = React.useState('')
   const [destination, setDestination] = React.useState('')
   const [devCode, setDevCode] = React.useState<string>()
-  const [done, setDone] = React.useState<string | null>(null)
 
   const isEmail = type === 'email'
   const Icon = isEmail ? Mail : Phone
@@ -42,7 +41,7 @@ export function ContactEditor({ type, value, verified }: { type: 'email' | 'phon
     event.preventDefault()
     run(async () => {
       const body = await api.post<{ message?: string }>(`/me/contacts/${type}/verify`, { value: input, code })
-      setDone(body.message ?? 'Coordonnée vérifiée.')
+      toast.success(body.message ?? 'Coordonnée vérifiée.')
       setStep('view')
       router.refresh()
     })
@@ -61,10 +60,9 @@ export function ContactEditor({ type, value, verified }: { type: 'email' | 'phon
             {value && (verified ? <BadgeCheck size={15} className="text-primary" aria-label="Vérifié" /> : <span className="text-xs font-normal text-muted-foreground">(non vérifié)</span>)}
           </p>
         </div>
-        {step === 'view' && <button type="button" onClick={() => { setInput(''); setDone(null); setStep('enter') }} className="text-sm font-semibold text-primary">{value ? 'Changer' : 'Ajouter'}</button>}
+        {step === 'view' && <button type="button" onClick={() => { setInput(''); setStep('enter') }} className="text-sm font-semibold text-primary">{value ? 'Changer' : 'Ajouter'}</button>}
       </div>
 
-      {done && step === 'view' && <Alert tone="success" className="mt-3">{done}</Alert>}
 
       {step === 'enter' && (
         <form onSubmit={request} className="mt-4 space-y-3" noValidate>

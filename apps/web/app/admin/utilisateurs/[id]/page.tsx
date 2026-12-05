@@ -33,7 +33,7 @@ export default async function AdminUserPage({ params }: { params: Promise<{ id: 
         <span className={`rounded-full px-3 py-1.5 text-xs font-semibold ${user.status === 'active' ? 'bg-secondary text-primary' : 'bg-destructive/10 text-destructive'}`}>{user.status_label}</span>
       </div>
 
-      <div className="mt-6 grid items-start gap-5 xl:grid-cols-2">
+      <div className="mt-6 grid grid-cols-1 items-start gap-5 xl:grid-cols-2">
         <Section title="Compte">
           <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
             <dt className="text-muted-foreground">Téléphone</dt><dd>{user.phone ?? '—'} {user.phone && (user.phone_verified ? '(vérifié)' : '(non vérifié)')}</dd>

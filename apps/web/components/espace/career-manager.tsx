@@ -19,6 +19,7 @@ import type { Education, Experience } from '@/lib/types/profile'
 import { EducationItem, ExperienceItem } from './career-items'
 import { ConfirmDialog } from './confirm-dialog'
 import { primaryButton } from './ui'
+import { toast } from '@/lib/toast'
 
 type Kind = 'experiences' | 'educations'
 type Item = Experience | Education
@@ -82,6 +83,7 @@ export function CareerManager({ kind, items, cities = [] }: { kind: Kind; items:
       if (editing) await api.put(`/me/${kind}/${editing.id}`, payload(kind, form))
       else await api.post(`/me/${kind}`, payload(kind, form))
       setEditing(undefined)
+      toast.success(editing ? 'Modification enregistrée.' : 'Ajout enregistré.')
       router.refresh()
     })
   }
@@ -89,6 +91,7 @@ export function CareerManager({ kind, items, cities = [] }: { kind: Kind; items:
   const confirmDelete = () => remove.run(async () => {
     await api.delete(`/me/${kind}/${deleting!.id}`)
     setDeleting(null)
+    toast.success('Élément supprimé.')
     router.refresh()
   })
 
@@ -125,7 +128,7 @@ export function CareerManager({ kind, items, cities = [] }: { kind: Kind; items:
             <>
               <Field label="Poste occupé" htmlFor="position" error={err('position')}><Input {...fieldProps('position', err('position'))} value={form.position as string} onChange={set('position')} maxLength={150} required /></Field>
               <Field label="Entreprise ou organisation" htmlFor="company_name" error={err('company_name')}><Input {...fieldProps('company_name', err('company_name'))} value={form.company_name as string} onChange={set('company_name')} maxLength={150} required /></Field>
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <Field label="Type de contrat" htmlFor="employment_type" error={err('employment_type')}>
                   <Select {...fieldProps('employment_type', err('employment_type'))} value={form.employment_type as string} onChange={set('employment_type')}>
                     <option value="">Non précisé</option>
@@ -145,7 +148,7 @@ export function CareerManager({ kind, items, cities = [] }: { kind: Kind; items:
             <>
               <Field label="Diplôme ou formation" htmlFor="diploma" error={err('diploma')}><Input {...fieldProps('diploma', err('diploma'))} value={form.diploma as string} onChange={set('diploma')} maxLength={150} required /></Field>
               <Field label="Établissement" htmlFor="institution" error={err('institution')}><Input {...fieldProps('institution', err('institution'))} value={form.institution as string} onChange={set('institution')} maxLength={150} required /></Field>
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <Field label="Niveau" htmlFor="level" error={err('level')}>
                   <Select {...fieldProps('level', err('level'))} value={form.level as string} onChange={set('level')}>
                     <option value="">Non précisé</option>
@@ -156,7 +159,7 @@ export function CareerManager({ kind, items, cities = [] }: { kind: Kind; items:
               </div>
             </>
           )}
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label="Date de début" htmlFor="start_date" error={err('start_date')}><Input {...fieldProps('start_date', err('start_date'))} type="month" value={form.start as string} onChange={set('start')} required={isExperience} /></Field>
             {!form.is_current && <Field label="Date de fin" htmlFor="end_date" error={err('end_date')}><Input {...fieldProps('end_date', err('end_date'))} type="month" value={form.end as string} onChange={set('end')} /></Field>}
           </div>

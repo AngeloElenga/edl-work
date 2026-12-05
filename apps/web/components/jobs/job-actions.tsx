@@ -11,6 +11,7 @@ import { useAction } from '@/hooks/use-action'
 import { api } from '@/lib/api/client'
 import type { Job } from '@/lib/types/jobs'
 import { ApplyDialog } from './apply-dialog'
+import { toast } from '@/lib/toast'
 
 export function JobActions({ job }: { job: Job }) {
   const { user } = useSession()
@@ -46,6 +47,7 @@ export function JobActions({ job }: { job: Job }) {
     if (saved) await api.delete(`/jobs/${job.id}/save`)
     else await api.post(`/jobs/${job.id}/save`)
     setSaved(!saved)
+    toast.success(saved ? 'Offre retirée de vos emplois enregistrés.' : 'Offre enregistrée dans « Emplois enregistrés ».')
     router.refresh()
   })
 

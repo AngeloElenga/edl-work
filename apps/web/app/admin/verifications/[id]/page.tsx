@@ -33,7 +33,7 @@ export default async function VerificationDossierPage({ params }: { params: Prom
         <span className="rounded-full bg-secondary px-3 py-1.5 text-xs font-semibold text-primary">{organization.verification.status_label}</span>
       </div>
 
-      <div className="mt-6 grid items-start gap-5 xl:grid-cols-2">
+      <div className="mt-6 grid grid-cols-1 items-start gap-5 xl:grid-cols-2">
         <Section title="Informations déclarées">
           <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
             <dt className="text-muted-foreground">Raison sociale</dt><dd>{organization.legal_name ?? '—'}</dd>

@@ -9,19 +9,18 @@ import { Spinner } from '@/components/ui/spinner'
 import { useAction } from '@/hooks/use-action'
 import { api } from '@/lib/api/client'
 import type { ManagedLesson, ManagedQuestion } from '@/lib/types/trainings'
+import { toast } from '@/lib/toast'
 
 const empty = (): ManagedQuestion => ({ prompt: '', kind: 'single', options: ['', ''], correct: [0], explanation: null, points: 1 })
 
 /** Questions d'un quiz : édition complète puis enregistrement en une fois. L'IA peut proposer un brouillon. */
 export function QuestionsEditor({ lesson, aiEnabled, onSaved }: { lesson: ManagedLesson; aiEnabled: boolean; onSaved: (lesson: ManagedLesson) => void }) {
   const [questions, setQuestions] = React.useState<ManagedQuestion[]>(lesson.questions?.length ? lesson.questions : [empty()])
-  const [saved, setSaved] = React.useState(false)
   const [generated, setGenerated] = React.useState(false)
   const save = useAction()
   const ai = useAction()
 
   const update = (index: number, patch: Partial<ManagedQuestion>) => {
-    setSaved(false)
     setQuestions((list) => list.map((question, i) => (i === index ? { ...question, ...patch } : question)))
   }
 
@@ -43,7 +42,7 @@ export function QuestionsEditor({ lesson, aiEnabled, onSaved }: { lesson: Manage
     const body = await api.put<{ data: ManagedLesson }>(`/manage/lessons/${lesson.id}/questions`, {
       questions: questions.map((question) => ({ ...question, prompt: question.prompt.trim(), options: question.options.map((o) => o.trim()), explanation: question.explanation?.trim() || null })),
     })
-    setSaved(true)
+    toast.success('Questions enregistrées.')
     setGenerated(false)
     onSaved(body.data)
   })
@@ -53,7 +52,6 @@ export function QuestionsEditor({ lesson, aiEnabled, onSaved }: { lesson: Manage
     if (body.data.questions.length) {
       setQuestions((list) => [...list.filter((question) => question.prompt.trim()), ...body.data.questions])
       setGenerated(true)
-      setSaved(false)
     }
   })
 
@@ -109,7 +107,6 @@ export function QuestionsEditor({ lesson, aiEnabled, onSaved }: { lesson: Manage
         <Button size="xl" onClick={submit} disabled={save.pending}>{save.pending && <Spinner />} Enregistrer les questions</Button>
       </div>
       {save.error && <Alert tone="error">{Object.keys(save.error.errors).length ? Object.values(save.error.errors)[0][0] : save.error.message}</Alert>}
-      {saved && <Alert tone="success">Questions enregistrées.</Alert>}
     </div>
   )
 }

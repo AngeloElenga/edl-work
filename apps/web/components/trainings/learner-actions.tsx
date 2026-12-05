@@ -13,6 +13,7 @@ import { Textarea } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
 import { useAction } from '@/hooks/use-action'
 import { api } from '@/lib/api/client'
+import { toast } from '@/lib/toast'
 
 /** QR de présence d'une séance (renouvelé toutes les 2 minutes). */
 export function SessionQrButton({ enrollmentId, sessionId, label }: { enrollmentId: string; sessionId: string; label: string }) {
@@ -32,14 +33,13 @@ export function ReviewForm({ enrollmentId, initial }: { enrollmentId: string; in
   const router = useRouter()
   const [rating, setRating] = React.useState(initial?.rating ?? 0)
   const [comment, setComment] = React.useState(initial?.comment ?? '')
-  const [saved, setSaved] = React.useState(false)
   const { pending, error, run } = useAction()
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault()
     run(async () => {
       await api.put(`/me/enrollments/${enrollmentId}/review`, { rating, comment: comment.trim() || null })
-      setSaved(true)
+      toast.success('Merci pour votre avis.')
       router.refresh()
     })
   }
@@ -50,17 +50,16 @@ export function ReviewForm({ enrollmentId, initial }: { enrollmentId: string; in
         <legend className="text-sm font-semibold">Votre note</legend>
         <div className="mt-2 flex gap-1">
           {[1, 2, 3, 4, 5].map((value) => (
-            <button key={value} type="button" onClick={() => { setRating(value); setSaved(false) }} aria-label={`${value} sur 5`} aria-pressed={rating === value} className="rounded p-1 hover:bg-muted">
+            <button key={value} type="button" onClick={() => { setRating(value) }} aria-label={`${value} sur 5`} aria-pressed={rating === value} className="rounded p-1 hover:bg-muted">
               <Star size={26} className={value <= rating ? 'fill-amber-400 text-amber-400' : 'text-muted-foreground'} />
             </button>
           ))}
         </div>
       </fieldset>
       <Field label="Commentaire (facultatif)" htmlFor="review-comment">
-        <Textarea id="review-comment" value={comment} onChange={(e) => { setComment(e.target.value); setSaved(false) }} maxLength={2000} rows={3} />
+        <Textarea id="review-comment" value={comment} onChange={(e) => { setComment(e.target.value) }} maxLength={2000} rows={3} />
       </Field>
       {error && <Alert tone="error">{error.message}</Alert>}
-      {saved && <Alert tone="success">Merci pour votre avis.</Alert>}
       <Button type="submit" size="xl" disabled={pending || rating === 0}>{pending && <Spinner />} {initial ? 'Mettre à jour mon avis' : 'Publier mon avis'}</Button>
     </form>
   )

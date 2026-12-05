@@ -13,6 +13,7 @@ import type { Interview } from '@/lib/types/profile'
 import { cn } from '@/lib/utils'
 import { ConfirmDialog } from './confirm-dialog'
 import { primaryButton } from './ui'
+import { toast } from '@/lib/toast'
 
 const secondary = 'inline-flex items-center justify-center gap-2 rounded-lg border border-border bg-card px-4 py-3 text-sm font-semibold hover:bg-muted disabled:opacity-50'
 
@@ -26,20 +27,19 @@ export function InterviewActions({ interview }: { interview: Interview }) {
   const [message, setMessage] = React.useState('')
   const [cancelling, setCancelling] = React.useState(false)
   const [reason, setReason] = React.useState('')
-  const [done, setDone] = React.useState<string | null>(null)
 
   const canAnswer = interview.status === 'proposed'
   const canCancel = ['proposed', 'reschedule_requested', 'confirmed'].includes(interview.status)
 
   const confirm = () => run(async () => {
     await api.post(`/me/interviews/${interview.id}/confirm`, { slot_id: slotId })
-    setDone('Entretien confirmé. Le recruteur est prévenu.')
+    toast.success('Entretien confirmé. Le recruteur est prévenu.')
     router.refresh()
   })
 
   const askOther = () => run(async () => {
     await api.post(`/me/interviews/${interview.id}/other-slots`, { message })
-    setDone('Votre demande a été transmise à l’entreprise.')
+    toast.success('Votre demande a été transmise à l’entreprise.')
     router.refresh()
   })
 
@@ -54,7 +54,6 @@ export function InterviewActions({ interview }: { interview: Interview }) {
   return (
     <section className="rounded-xl border border-border bg-card p-5 sm:p-6">
       <h2 className="text-lg font-bold">{canAnswer ? 'Répondre à l’invitation' : 'Gérer l’entretien'}</h2>
-      {done && <Alert tone="success" className="mt-4">{done}</Alert>}
       {error && <Alert tone="error" className="mt-4">{error.field('message') ?? error.field('slot_id') ?? error.message}</Alert>}
 
       {canAnswer && mode === 'choose' && (

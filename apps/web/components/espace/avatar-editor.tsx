@@ -7,6 +7,7 @@ import { Spinner } from '@/components/ui/spinner'
 import { useAction } from '@/hooks/use-action'
 import { api } from '@/lib/api/client'
 import { Avatar } from './avatar'
+import { toast } from '@/lib/toast'
 
 export function AvatarEditor({ name, url }: { name: string; url: string | null }) {
   const router = useRouter()
@@ -17,11 +18,13 @@ export function AvatarEditor({ name, url }: { name: string; url: string | null }
     const form = new FormData()
     form.append('avatar', file)
     await api.post('/me/avatar', form)
+    toast.success('Photo mise à jour.')
     router.refresh()
   })
 
   const remove = () => run(async () => {
     await api.delete('/me/avatar')
+    toast.success('Photo retirée.')
     router.refresh()
   })
 

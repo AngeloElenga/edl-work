@@ -13,6 +13,7 @@ import { useSession } from '@/components/providers/session-provider'
 import { ConfirmDialog } from './confirm-dialog'
 import { ResumeReader } from './resume-reader'
 import { primaryButton } from './ui'
+import { toast } from '@/lib/toast'
 
 const size = (bytes: number) => (bytes > 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} Mo` : `${Math.round(bytes / 1024)} Ko`)
 
@@ -29,16 +30,19 @@ export function ResumeManager({ resumes }: { resumes: Resume[] }) {
     form.append('file', file)
     form.append('title', file.name.replace(/\.[^.]+$/, '').slice(0, 100))
     await api.post('/me/resumes', form)
+    toast.success('CV ajouté.')
     router.refresh()
   })
 
   const makeDefault = (resume: Resume) => action.run(async () => {
     await api.post(`/me/resumes/${resume.id}/default`)
+    toast.success('CV principal mis à jour.')
     router.refresh()
   })
 
   const confirmDelete = () => action.run(async () => {
     await api.delete(`/me/resumes/${deleting!.id}`)
+    toast.success('CV supprimé.')
     setDeleting(null)
     router.refresh()
   })

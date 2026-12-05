@@ -25,7 +25,7 @@ export default async function SettingsPage() {
   return (
     <>
       <PageHeader eyebrow="MON COMPTE" title="Paramètres" description="Gérez votre compte et vos préférences de communication." />
-      <div className="grid max-w-5xl items-start gap-5 lg:grid-cols-2">
+      <div className="grid grid-cols-1 max-w-5xl items-start gap-5 lg:grid-cols-2">
         {user.staff_roles.length === 0 && (
           <div id="profils" className="scroll-mt-24 lg:col-span-2">
             <Section title="Mes profils" description="Ce que vous faites sur la plateforme. Votre espace s’adapte à ces choix ; vous pouvez en cumuler plusieurs.">

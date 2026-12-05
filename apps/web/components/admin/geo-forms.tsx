@@ -10,6 +10,7 @@ import { useAction } from '@/hooks/use-action'
 import { api } from '@/lib/api/client'
 import type { Province } from '@/lib/types/jobs'
 import type { Quartier } from '@/lib/types/profile'
+import { toast } from '@/lib/toast'
 
 const coordinates = (latitude: string, longitude: string) => ({
   latitude: latitude.trim() === '' ? null : Number(latitude.replace(',', '.')),
@@ -21,16 +22,14 @@ export function AddCityForm({ provinces }: { provinces: Province[] }) {
   const router = useRouter()
   const action = useAction()
   const [form, setForm] = React.useState({ province_id: '', name: '', kind: 'cite', latitude: '', longitude: '' })
-  const [done, setDone] = React.useState<string | null>(null)
   const err = (name: string) => action.error?.field(name)
   const set = (name: keyof typeof form) => (event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setForm({ ...form, [name]: event.target.value })
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault()
-    setDone(null)
     action.run(async () => {
       await api.post('/admin/geo/cities', { province_id: Number(form.province_id), name: form.name.trim(), kind: form.kind, ...coordinates(form.latitude, form.longitude) })
-      setDone(`${form.name.trim()} a été ajoutée.`)
+      toast.success(`${form.name.trim()} a été ajoutée.`)
       setForm({ province_id: form.province_id, name: '', kind: 'cite', latitude: '', longitude: '' })
       router.refresh()
     })
@@ -39,8 +38,7 @@ export function AddCityForm({ provinces }: { provinces: Province[] }) {
   return (
     <form onSubmit={submit} className="space-y-4">
       {action.error && Object.keys(action.error.errors).length === 0 && <Alert tone="error">{action.error.message}</Alert>}
-      {done && <Alert tone="success">{done}</Alert>}
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field label="Province" htmlFor="province_id" error={err('province_id')}>
           <Select {...fieldProps('province_id', err('province_id'))} value={form.province_id} onChange={set('province_id')} required>
             <option value="">Choisir</option>
@@ -100,7 +98,6 @@ export function QuartiersEditor({ communeId, communeName }: { communeId: number;
   const [open, setOpen] = React.useState(false)
   const [quartiers, setQuartiers] = React.useState<Quartier[] | null>(null)
   const [names, setNames] = React.useState('')
-  const [message, setMessage] = React.useState<string | null>(null)
   const [editing, setEditing] = React.useState<{ id: number; name: string } | null>(null)
   const action = useAction()
 
@@ -116,7 +113,7 @@ export function QuartiersEditor({ communeId, communeName }: { communeId: number;
     if (!list.length) return
     action.run(async () => {
       const body = await api.post<{ message: string }>(`/admin/geo/communes/${communeId}/quartiers`, { names: list })
-      setMessage(body.message)
+      toast.success(body.message)
       setNames('')
       load()
       router.refresh()
@@ -141,7 +138,6 @@ export function QuartiersEditor({ communeId, communeName }: { communeId: number;
       {open && (
         <div className="mt-3 space-y-4 rounded-lg border border-border bg-muted/40 p-4">
           {action.error && <Alert tone="error">{action.error.field('name') ?? action.error.field('names') ?? action.error.message}</Alert>}
-          {message && <Alert tone="success">{message}</Alert>}
           {quartiers === null ? (
             <p className="text-sm text-muted-foreground">Chargement…</p>
           ) : quartiers.length === 0 ? (

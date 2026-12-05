@@ -12,6 +12,7 @@ import { api } from '@/lib/api/client'
 import { formatDate } from '@/lib/format'
 import { DOCUMENT_TYPES } from '@/lib/organizations'
 import type { OrganizationDetail, OrganizationDocument } from '@/lib/types/user'
+import { toast } from '@/lib/toast'
 
 const STATUS: Record<string, string> = { pending: 'En attente d’examen', accepted: 'Accepté', approved: 'Accepté', rejected: 'Refusé' }
 
@@ -21,7 +22,6 @@ export function VerificationManager({ organization, documents }: { organization:
   const upload = useAction()
   const action = useAction()
   const [type, setType] = React.useState(organization.registration_type === 'registered' ? 'rccm' : 'activity_proof')
-  const [done, setDone] = React.useState<string | null>(null)
 
   const base = `/organizations/${organization.id}`
   const registered = organization.registration_type === 'registered'
@@ -40,12 +40,12 @@ export function VerificationManager({ organization, documents }: { organization:
 
   const request = () => action.run(async () => {
     const body = await api.post<{ message?: string }>(`${base}/verification`)
-    setDone(body.message ?? 'Demande envoyée.')
+    toast.success(body.message ?? 'Demande envoyée.')
     router.refresh()
   })
 
   return (
-    <div className="grid max-w-5xl items-start gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(280px,1fr)]">
+    <div className="grid grid-cols-1 max-w-5xl items-start gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(280px,1fr)]">
       <section className="rounded-xl border border-border bg-card p-5 sm:p-6">
         <h2 className="text-lg font-bold">Justificatifs</h2>
         <p className="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground"><Lock size={14} />Privés : seuls vos administrateurs et nos agents de vérification y ont accès.</p>
@@ -91,7 +91,6 @@ export function VerificationManager({ organization, documents }: { organization:
                 ? 'Pour le badge « Entreprise immatriculée vérifiée » : extrait RCCM et ID NAT en justificatifs, et les numéros renseignés dans le profil.'
                 : 'Pour le badge « Activité vérifiée » : au moins une preuve d’activité (photo du lieu, facture, attestation…).'}
             </p>
-            {done && <Alert tone="success" className="mt-3">{done}</Alert>}
             {action.error && <Alert tone="error" className="mt-3">{action.error.message}</Alert>}
             <button type="button" onClick={request} disabled={action.pending || documents.length === 0} className={`${primaryButton} mt-4`}>{action.pending && <Spinner />} Demander la vérification</button>
           </>

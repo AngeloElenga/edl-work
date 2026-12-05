@@ -20,7 +20,7 @@ export default async function MyCertificatesPage() {
       {!certificates && <Alert tone="error">Vos attestations ne peuvent pas être chargées pour le moment.</Alert>}
       {certificates?.length === 0 && <EmptyState icon={Award} title="Pas encore d’attestation">Elles apparaissent ici dès qu’un organisme vous en délivre une.</EmptyState>}
       {certificates && certificates.length > 0 && (
-        <ul className="grid gap-4 md:grid-cols-2">
+        <ul className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {certificates.map((certificate) => (
             <li key={certificate.code} className="flex flex-col rounded-xl border border-border bg-card p-5">
               <div className="flex items-start justify-between gap-3">

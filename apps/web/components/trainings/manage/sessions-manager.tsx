@@ -17,6 +17,7 @@ import { api } from '@/lib/api/client'
 import { kinshasaDateTime } from '@/lib/jobs'
 import type { City } from '@/lib/types/jobs'
 import type { CourseSession } from '@/lib/types/trainings'
+import { toast } from '@/lib/toast'
 
 /** « 2026-12-20T09:00:00+01:00 » → valeur d'un champ datetime-local à l'heure de Kinshasa. */
 function toLocal(value: string): string {
@@ -81,6 +82,7 @@ function SessionDialog({ courseId, session, cities, onClose }: { courseId: strin
     run(async () => {
       if (session) await api.put(`/manage/sessions/${session.id}`, body)
       else await api.post(`/manage/courses/${courseId}/sessions`, body)
+      toast.success(session ? 'Séance modifiée. Les inscrits sont prévenus.' : 'Séance programmée.')
       onClose()
       router.refresh()
     })
@@ -92,7 +94,7 @@ function SessionDialog({ courseId, session, cities, onClose }: { courseId: strin
     <Dialog open onClose={onClose} title={session ? 'Modifier la séance' : 'Nouvelle séance'} className="w-[min(100%-2rem,680px)]">
       <form onSubmit={submit} className="space-y-4" noValidate>
         {error && <Alert tone="error">{Object.keys(error.errors).length ? 'Certains champs sont à corriger.' : error.message}</Alert>}
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Titre (facultatif)" htmlFor="session-title" error={err('title')} className="sm:col-span-2"><Input {...fieldProps('session-title', err('title'))} value={form.title} onChange={set('title')} maxLength={150} placeholder="Ex. Jour 1 — Les bases" /></Field>
           <Field label="Début (heure de Kinshasa)" htmlFor="session-start" error={err('starts_at')}><Input {...fieldProps('session-start', err('starts_at'))} type="datetime-local" value={form.starts_at} onChange={set('starts_at')} /></Field>
           <Field label="Fin" htmlFor="session-end" error={err('ends_at')}><Input {...fieldProps('session-end', err('ends_at'))} type="datetime-local" value={form.ends_at} onChange={set('ends_at')} /></Field>
@@ -131,6 +133,7 @@ function CancelSessionDialog({ session, onClose }: { session: CourseSession; onC
     event.preventDefault()
     run(async () => {
       await api.post(`/manage/sessions/${session.id}/cancel`, { reason })
+      toast.success('Séance annulée. Les inscrits sont prévenus.')
       onClose()
       router.refresh()
     })

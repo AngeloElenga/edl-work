@@ -5,7 +5,7 @@ import { Logo } from './logo'
 export function Footer() {
   return (
     <footer className="bg-inverse text-inverse-foreground">
-      <div className="container-site grid gap-10 py-14 md:grid-cols-[2fr_1fr_1fr_1fr]">
+      <div className="container-site grid grid-cols-1 gap-10 py-14 md:grid-cols-[2fr_1fr_1fr_1fr]">
         <div>
           <Logo inverse />
           <p className="mt-5 max-w-xs text-sm leading-6 text-inverse-foreground/70">Connecter les compétences aux opportunités, en République démocratique du Congo et au-delà.</p>

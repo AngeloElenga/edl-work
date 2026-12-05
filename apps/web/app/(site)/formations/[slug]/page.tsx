@@ -45,7 +45,7 @@ export default async function CoursePage({ params }: Props) {
   return (
     <div className="container-site py-12">
       <Link href="/formations" className="inline-flex items-center gap-2 text-sm font-semibold text-primary"><ArrowLeft size={16} /> Retour aux formations</Link>
-      <div className="mt-6 grid items-start gap-6 lg:grid-cols-[2fr_1fr]">
+      <div className="mt-6 grid grid-cols-1 items-start gap-6 lg:grid-cols-[2fr_1fr]">
         <article className="overflow-hidden rounded-xl border border-border bg-card">
           {cover && (
             // eslint-disable-next-line @next/next/no-img-element
@@ -102,7 +102,7 @@ export default async function CoursePage({ params }: Props) {
             {course.instructors.length > 0 && (
               <div className="mt-8 border-t border-border pt-7">
                 <h2 className="text-xl font-bold">Formateurs</h2>
-                <ul className="mt-4 grid gap-3 sm:grid-cols-2">
+                <ul className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
                   {course.instructors.map((instructor) => (
                     <li key={instructor.edl_id}>
                       <Link href={`/profils/${instructor.edl_id}`} className="flex items-center gap-3 rounded-xl border border-border p-3 hover:bg-muted">

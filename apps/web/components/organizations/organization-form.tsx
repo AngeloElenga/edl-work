@@ -13,6 +13,7 @@ import { LEGAL_FORMS, ORGANIZATION_SIZES, ORGANIZATION_TYPES, REGISTRATION_TYPES
 import { LocationFields, locationFrom, locationPayload } from '@/components/geo/location-fields'
 import type { City } from '@/lib/types/jobs'
 import type { OrganizationDetail } from '@/lib/types/user'
+import { toast } from '@/lib/toast'
 
 const card = 'rounded-xl border border-border bg-card p-5 sm:p-6'
 
@@ -20,7 +21,6 @@ const card = 'rounded-xl border border-border bg-card p-5 sm:p-6'
 export function OrganizationForm({ organization, cities, defaultType, seeksJobs = false }: { organization?: OrganizationDetail; cities: City[]; defaultType?: string; seeksJobs?: boolean }) {
   const router = useRouter()
   const { pending, error, run } = useAction()
-  const [saved, setSaved] = React.useState(false)
   const [form, setForm] = React.useState({
     name: organization?.name ?? '',
     type: organization?.type ?? (ORGANIZATION_TYPES.some((item) => item.value === defaultType) ? defaultType! : 'company'),
@@ -49,7 +49,6 @@ export function OrganizationForm({ organization, cities, defaultType, seeksJobs 
   }))
 
   const set = (name: keyof typeof form) => (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
-    setSaved(false)
     setForm((current) => ({ ...current, [name]: event.target.value }))
   }
 
@@ -77,7 +76,7 @@ export function OrganizationForm({ organization, cities, defaultType, seeksJobs 
     run(async () => {
       if (organization) {
         await api.put(`/organizations/${organization.id}`, body)
-        setSaved(true)
+        toast.success('Organisation enregistrée.')
         router.refresh()
       } else {
         const created = await api.post<{ data: { id: string } }>('/organizations', { ...body, type: form.type })
@@ -93,7 +92,6 @@ export function OrganizationForm({ organization, cities, defaultType, seeksJobs 
   return (
     <form onSubmit={submit} className="space-y-5" noValidate>
       {error && <Alert tone="error">{Object.keys(error.errors).length ? 'Certains champs sont à corriger.' : error.message}</Alert>}
-      {saved && <Alert tone="success">Organisation enregistrée.</Alert>}
       {!organization && seeksJobs && (
         <Alert tone="warning">
           En devenant propriétaire d’une organisation, ce compte agit pour elle : la recherche d’emploi (candidatures, emplois enregistrés, suggestions) y sera désactivée et le profil « Candidat » retiré. Vos candidatures déjà envoyées restent consultables par les recruteurs concernés.
@@ -102,7 +100,7 @@ export function OrganizationForm({ organization, cities, defaultType, seeksJobs 
 
       <section className={card}>
         <h2 className="text-lg font-bold">Identité</h2>
-        <div className="mt-5 grid gap-4 sm:grid-cols-2">
+        <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Nom de l’organisation" htmlFor="name" error={err('name')} className="sm:col-span-2"><Input {...fieldProps('name', err('name'))} value={form.name} onChange={set('name')} maxLength={150} required /></Field>
           {!organization && (
             <Field label="Type" htmlFor="type" error={err('type')}>
@@ -133,7 +131,7 @@ export function OrganizationForm({ organization, cities, defaultType, seeksJobs 
         <section className={card}>
           <h2 className="text-lg font-bold">Identifiants légaux</h2>
           <p className="mt-1 text-sm text-muted-foreground">Nécessaires pour le badge « Entreprise immatriculée vérifiée ». Ils ne sont jamais publiés.</p>
-          <div className="mt-5 grid gap-4 sm:grid-cols-2">
+          <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label="Raison sociale" htmlFor="legal_name" error={err('legal_name')}><Input {...fieldProps('legal_name', err('legal_name'))} value={form.legal_name} onChange={set('legal_name')} maxLength={200} /></Field>
             <Field label="Forme juridique" htmlFor="legal_form" error={err('legal_form')}>
               <Select {...fieldProps('legal_form', err('legal_form'))} value={form.legal_form} onChange={set('legal_form')}>
@@ -150,11 +148,11 @@ export function OrganizationForm({ organization, cities, defaultType, seeksJobs 
 
       <section className={card}>
         <h2 className="text-lg font-bold">Coordonnées et adresse</h2>
-        <div className="mt-5 grid gap-4 sm:grid-cols-2">
+        <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Téléphone" htmlFor="phone" error={err('phone')}><Input {...fieldProps('phone', err('phone'))} type="tel" value={form.phone} onChange={set('phone')} /></Field>
           <Field label="E-mail" htmlFor="email" error={err('email')}><Input {...fieldProps('email', err('email'))} type="email" value={form.email} onChange={set('email')} /></Field>
           <Field label="Site web" htmlFor="website" error={err('website')} className="sm:col-span-2"><Input {...fieldProps('website', err('website'))} type="url" value={form.website} onChange={set('website')} placeholder="https://" /></Field>
-          <LocationFields value={location} onChange={(value) => { setSaved(false); setLocation(value) }} cities={cities} error={err} />
+          <LocationFields value={location} onChange={(value) => { setLocation(value) }} cities={cities} error={err} />
           <Field label="Adresse" htmlFor="address" error={err('address')} className="sm:col-span-2"><Input {...fieldProps('address', err('address'))} value={form.address} onChange={set('address')} placeholder="N°, avenue, repère" maxLength={255} /></Field>
         </div>
       </section>

@@ -10,6 +10,7 @@ import { Textarea } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
 import { useAction } from '@/hooks/use-action'
 import { api } from '@/lib/api/client'
+import { toast } from '@/lib/toast'
 
 /**
  * Action d'administration motivée : le motif est obligatoire et inscrit au journal d'audit.
@@ -41,6 +42,7 @@ export function ReasonAction({ label, title, description, endpoint, method = 'po
       setOpen(false)
       setText('')
       onDone?.()
+      toast.success('Action enregistrée.')
       router.refresh()
     })
   }

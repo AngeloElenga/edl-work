@@ -35,7 +35,7 @@ export default async function ReviewApplicationPage({ params }: { params: Promis
   return (
     <>
       <BackLink href={`/espace/organisations/${organization.id}/offres/${application.job.id}/candidatures`}>Candidatures · {application.job.title}</BackLink>
-      <div className="mt-6 grid items-start gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(300px,1fr)]">
+      <div className="mt-6 grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(300px,1fr)]">
         <div className="flex flex-col gap-5">
           <section className="rounded-xl border border-border bg-card p-6">
             <div className="flex flex-wrap items-start gap-4">

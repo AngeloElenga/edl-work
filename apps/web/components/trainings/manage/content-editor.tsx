@@ -15,6 +15,7 @@ import { api } from '@/lib/api/client'
 import { duration, LESSON_TYPES } from '@/lib/trainings'
 import type { LessonType, ManagedLesson } from '@/lib/types/trainings'
 import { QuestionsEditor } from './questions-editor'
+import { toast } from '@/lib/toast'
 
 type Section = { id: number; title: string; position: number }
 const ICONS: Record<LessonType, typeof FileText> = { video: PlayCircle, document: FileText, text: Type, link: Link2, quiz: ListChecks }
@@ -201,7 +202,6 @@ function LessonDialog({ courseId, lesson, sections, aiEnabled, onSaved, onClose 
 }) {
   const { pending, error, run } = useAction()
   const upload = useAction()
-  const [saved, setSaved] = React.useState(false)
   const file = React.useRef<HTMLInputElement>(null)
   const [form, setForm] = React.useState({
     title: lesson?.title ?? '',
@@ -218,7 +218,6 @@ function LessonDialog({ courseId, lesson, sections, aiEnabled, onSaved, onClose 
   })
 
   const set = (name: keyof typeof form) => (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
-    setSaved(false)
     const value = event.target.type === 'checkbox' ? (event.target as HTMLInputElement).checked : event.target.value
     setForm((current) => ({ ...current, [name]: value }))
   }
@@ -243,7 +242,7 @@ function LessonDialog({ courseId, lesson, sections, aiEnabled, onSaved, onClose 
       const result = lesson
         ? await api.put<{ data: ManagedLesson }>(`/manage/lessons/${lesson.id}`, body)
         : await api.post<{ data: ManagedLesson }>(`/manage/courses/${courseId}/lessons`, body)
-      setSaved(true)
+      toast.success(lesson ? 'Leçon enregistrée.' : 'Leçon ajoutée.')
       onSaved(result.data, !lesson)
     })
   }
@@ -261,8 +260,7 @@ function LessonDialog({ courseId, lesson, sections, aiEnabled, onSaved, onClose 
     <Dialog open onClose={onClose} title={lesson ? 'Modifier la leçon' : 'Nouvelle leçon'} className="w-[min(100%-2rem,760px)]">
       <form onSubmit={submit} className="space-y-4" noValidate>
         {error && <Alert tone="error">{Object.keys(error.errors).length ? 'Certains champs sont à corriger.' : error.message}</Alert>}
-        {saved && <Alert tone="success">{lesson ? 'Leçon enregistrée.' : 'Leçon ajoutée.'}</Alert>}
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Titre" htmlFor="lesson-title" error={err('title')} className="sm:col-span-2"><Input {...fieldProps('lesson-title', err('title'))} value={form.title} onChange={set('title')} maxLength={150} /></Field>
           <Field label="Type" htmlFor="lesson-type" error={err('type')}>
             <Select {...fieldProps('lesson-type', err('type'))} value={form.type} onChange={set('type')}>{LESSON_TYPES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</Select>

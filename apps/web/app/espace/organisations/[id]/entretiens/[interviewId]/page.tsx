@@ -32,7 +32,7 @@ export default async function ManagedInterviewPage({ params }: { params: Promise
         </div>
         <InterviewStatusBadge interview={interview} />
       </div>
-      <div className="mt-5 grid items-start gap-5 lg:grid-cols-2">
+      <div className="mt-5 grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
         <Section title="Informations">
           <div className="mt-5 flex flex-col gap-4 text-sm text-muted-foreground">
             <p className="flex items-start gap-3"><CalendarDays size={18} className="shrink-0" />{interview.scheduled_at ? formatDateTime(interview.scheduled_at) : 'En attente de confirmation du candidat'}</p>

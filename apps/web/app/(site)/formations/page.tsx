@@ -59,7 +59,7 @@ export default async function TrainingsPage({ searchParams }: { searchParams: Pr
           <div className="mt-8"><EmptyState icon={GraduationCap} title="Aucune formation ne correspond">Élargissez votre recherche : autre ville, autre catégorie ou formations en ligne.</EmptyState></div>
         ) : (
           <>
-            <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="mt-8 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
               {results.data.map((course) => <CourseCard key={course.id} course={course} />)}
             </div>
             <div className="mt-8"><Pagination page={results.meta.current_page} lastPage={results.meta.last_page} href={(page) => `/formations?${courseQuery(filters, { page: String(page) })}`} /></div>

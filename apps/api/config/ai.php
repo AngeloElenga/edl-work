@@ -6,11 +6,12 @@
  * Sans clé, les fonctions IA sont simplement indisponibles ; le reste de la plateforme fonctionne.
  */
 return [
-    // none | anthropic | openai | gemini | grok
+    // none | anthropic | openai | gemini | groq | grok
     'provider' => env('AI_PROVIDER', 'none'),
 
     // Fournisseur de secours, essayé si le principal échoue (quota gratuit épuisé, panne…). Vide = aucun.
-    'fallback_provider' => env('AI_FALLBACK_PROVIDER'),
+    // AI_FALLBACK est accepté aussi (nom utilisé dans AStore).
+    'fallback_provider' => env('AI_FALLBACK_PROVIDER', env('AI_FALLBACK')),
 
     'anthropic' => [
         'key' => env('ANTHROPIC_API_KEY'),
@@ -29,10 +30,20 @@ return [
     // Ne l'utiliser qu'avec des données fictives tant que le compte n'est pas payant.
     'gemini' => [
         'key' => env('GEMINI_API_KEY'),
-        'model' => env('GEMINI_MODEL', 'gemini-flash-latest'),
+        // « lite » : plus rapide et moins souvent saturé sur l'offre gratuite (même choix qu'AStore).
+        'model' => env('GEMINI_MODEL', 'gemini-flash-lite-latest'),
         'url' => env('GEMINI_URL', 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions'),
         'reasoning_effort' => env('GEMINI_REASONING_EFFORT', 'low'),
         'extra_tokens' => (int) env('GEMINI_EXTRA_TOKENS', 1024),
+    ],
+
+    // Groq (groq.com, offre gratuite rapide), compatible OpenAI. À ne pas confondre avec Grok (xAI).
+    'groq' => [
+        'key' => env('GROQ_API_KEY'),
+        'model' => env('GROQ_MODEL', 'openai/gpt-oss-120b'),
+        'url' => env('GROQ_URL', 'https://api.groq.com/openai/v1/chat/completions'),
+        'reasoning_effort' => env('GROQ_REASONING_EFFORT', 'low'),
+        'extra_tokens' => (int) env('GROQ_EXTRA_TOKENS', 1500),
     ],
 
     // xAI (Grok), compatible OpenAI.

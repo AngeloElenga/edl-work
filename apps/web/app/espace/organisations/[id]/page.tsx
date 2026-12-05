@@ -16,7 +16,7 @@ export default async function OrganizationOverviewPage({ params }: { params: Pro
   const VerificationIcon = VERIFICATION_ICON[organization.verification.status]
 
   return (
-    <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(280px,1fr)]">
+    <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(280px,1fr)]">
       <div className="flex flex-col gap-5">
         <Section title="Vérification" href={admin ? `${base}/verification` : undefined} link="Gérer">
           <div className="mt-4 flex items-start gap-3">

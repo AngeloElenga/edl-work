@@ -14,11 +14,11 @@ import { LocationFields, locationFrom, locationPayload } from '@/components/geo/
 import type { City } from '@/lib/types/jobs'
 import type { Profile, Visibility, VisibilityKey } from '@/lib/types/profile'
 import { primaryButton } from './ui'
+import { toast } from '@/lib/toast'
 
 export function ProfileForm({ profile, cities }: { profile: Profile; cities: City[] }) {
   const router = useRouter()
   const { pending, error, run } = useAction()
-  const [saved, setSaved] = React.useState(false)
   const [form, setForm] = React.useState({
     first_name: profile.first_name,
     last_name: profile.last_name,
@@ -42,7 +42,6 @@ export function ProfileForm({ profile, cities }: { profile: Profile; cities: Cit
   }))
 
   const update = (name: keyof typeof form) => (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
-    setSaved(false)
     setForm((current) => ({ ...current, [name]: event.target.value }))
   }
 
@@ -80,7 +79,7 @@ export function ProfileForm({ profile, cities }: { profile: Profile; cities: Cit
         longitude: position?.longitude ?? null,
         visibility,
       })
-      setSaved(true)
+      toast.success('Profil enregistré.')
       router.refresh()
     })
   }
@@ -91,11 +90,10 @@ export function ProfileForm({ profile, cities }: { profile: Profile; cities: Cit
     <form onSubmit={submit} className="space-y-5" noValidate>
       {error && Object.keys(error.errors).length === 0 && <Alert tone="error">{error.message}</Alert>}
       {error && Object.keys(error.errors).length > 0 && <Alert tone="error">Certains champs sont à corriger.</Alert>}
-      {saved && <Alert tone="success">Profil enregistré.</Alert>}
 
       <section className="rounded-xl border border-border bg-card p-5 sm:p-6">
         <h2 className="text-lg font-bold">Informations personnelles et professionnelles</h2>
-        <div className="mt-5 grid gap-4 sm:grid-cols-2">
+        <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Prénom" htmlFor="first_name" error={err('first_name')}><Input {...fieldProps('first_name', err('first_name'))} value={form.first_name} onChange={update('first_name')} autoComplete="given-name" /></Field>
           <Field label="Nom" htmlFor="last_name" error={err('last_name')}><Input {...fieldProps('last_name', err('last_name'))} value={form.last_name} onChange={update('last_name')} autoComplete="family-name" /></Field>
           <Field label="Titre professionnel" htmlFor="headline" error={err('headline')} className="sm:col-span-2" hint="Exemple : Comptable, 5 ans d’expérience en PME">
@@ -119,8 +117,8 @@ export function ProfileForm({ profile, cities }: { profile: Profile; cities: Cit
       <section className="rounded-xl border border-border bg-card p-5 sm:p-6">
         <h2 className="text-lg font-bold">Localisation</h2>
         <p className="mt-1 text-sm text-muted-foreground">Elle sert à vous proposer des offres proches de chez vous.</p>
-        <div className="mt-5 grid gap-4 sm:grid-cols-2">
-          <LocationFields value={location} onChange={(value) => { setSaved(false); setLocation(value) }} cities={cities} error={err} />
+        <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <LocationFields value={location} onChange={(value) => { setLocation(value) }} cities={cities} error={err} />
           <div className="sm:col-span-2">
             <p className="text-sm font-semibold">Position précise (facultative)</p>
             <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -158,7 +156,7 @@ export function ProfileForm({ profile, cities }: { profile: Profile; cities: Cit
             </div>
             {err('languages') && <p role="alert" className="mt-1 text-sm text-destructive">{err('languages')}</p>}
           </div>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label="Site ou portfolio" htmlFor="website" error={err('website')}><Input {...fieldProps('website', err('website'))} type="url" value={form.website} onChange={update('website')} placeholder="https://" /></Field>
             <Field label="Profil LinkedIn" htmlFor="linkedin_url" error={err('linkedin_url')}><Input {...fieldProps('linkedin_url', err('linkedin_url'))} type="url" value={form.linkedin_url} onChange={update('linkedin_url')} placeholder="https://www.linkedin.com/in/…" /></Field>
           </div>
@@ -168,7 +166,7 @@ export function ProfileForm({ profile, cities }: { profile: Profile; cities: Cit
       <section className="rounded-xl border border-border bg-card p-5 sm:p-6">
         <h2 className="text-lg font-bold">Qui peut voir quoi</h2>
         <p className="mt-1 text-sm text-muted-foreground">Les recruteurs des offres auxquelles vous postulez voient toujours votre candidature complète.</p>
-        <div className="mt-5 grid gap-4 sm:grid-cols-2">
+        <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
           {VISIBILITY_FIELDS.map(({ key, label }) => (
             <Field key={key} label={label} htmlFor={`visibility-${key}`}>
               <Select id={`visibility-${key}`} value={visibility[key as VisibilityKey]} onChange={(e) => setVisibility({ ...visibility, [key]: e.target.value as Visibility })}>

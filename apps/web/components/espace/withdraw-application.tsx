@@ -8,6 +8,7 @@ import { Dialog } from '@/components/ui/dialog'
 import { Spinner } from '@/components/ui/spinner'
 import { useAction } from '@/hooks/use-action'
 import { api } from '@/lib/api/client'
+import { toast } from '@/lib/toast'
 
 export function WithdrawApplication({ id, jobTitle }: { id: string; jobTitle: string }) {
   const router = useRouter()
@@ -16,6 +17,7 @@ export function WithdrawApplication({ id, jobTitle }: { id: string; jobTitle: st
 
   const confirm = () => run(async () => {
     await api.post(`/me/applications/${id}/withdraw`)
+    toast.success('Candidature retirée.')
     setOpen(false)
     router.refresh()
   })

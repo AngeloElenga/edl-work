@@ -22,7 +22,7 @@ export default async function SavedJobsPage() {
           Sur une offre, utilisez « Sauvegarder » pour la retrouver ici. <Link href="/emplois" className="font-semibold text-primary hover:underline">Voir les offres</Link>
         </EmptyState>
       )}
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{jobs?.map((job) => <JobCard key={job.id} job={job} />)}</div>
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">{jobs?.map((job) => <JobCard key={job.id} job={job} />)}</div>
     </>
   )
 }

@@ -10,29 +10,28 @@ import { api } from '@/lib/api/client'
 import type { ProfileKey } from '@/lib/types/user'
 import { cn } from '@/lib/utils'
 import { primaryButton } from './ui'
+import { toast } from '@/lib/toast'
 
 /** Profils du compte : ils décident de ce que montre l'espace (candidatures, recrutement…). */
 export function ProfilesEditor({ current, recruiting = false }: { current: ProfileKey[]; recruiting?: boolean }) {
   const router = useRouter()
   const { pending, error, run } = useAction()
   const [profiles, setProfiles] = React.useState<ProfileKey[]>(current)
-  const [saved, setSaved] = React.useState(false)
   const changed = [...profiles].sort().join() !== [...current].sort().join()
 
   const toggle = (key: ProfileKey) => {
-    setSaved(false)
     setProfiles(toggleProfileChoice(profiles, key))
   }
 
   const save = () => run(async () => {
     await api.put('/me/profiles', { profiles })
-    setSaved(true)
+    toast.success('Profils enregistrés : votre espace est à jour.')
     router.refresh()
   })
 
   return (
     <div className="mt-4">
-      <div className="grid gap-2 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         {PROFILE_CHOICES.map(({ key, label, text }) => {
           const checked = profiles.includes(key)
           // Gestionnaire ou recruteur d'une organisation : pas de recherche d'emploi avec ce compte.
@@ -50,7 +49,6 @@ export function ProfilesEditor({ current, recruiting = false }: { current: Profi
         {recruiting && ' Vous recrutez ou gérez une organisation : pour chercher un emploi avec ce compte, transférez ou quittez d’abord ce rôle.'}
       </p>
       {error && <Alert tone="error" className="mt-3">{error.field('profiles') ?? error.message}</Alert>}
-      {saved && <Alert tone="success" className="mt-3">Profils enregistrés : votre espace est à jour.</Alert>}
       {changed && <button type="button" onClick={save} disabled={pending || profiles.length === 0} className={`${primaryButton} mt-4`}>{pending && <Spinner />} Enregistrer mes profils</button>}
     </div>
   )

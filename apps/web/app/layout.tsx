@@ -3,6 +3,7 @@ import { GeistMono } from 'geist/font/mono'
 import { GeistSans } from 'geist/font/sans'
 import { SessionProvider } from '@/components/providers/session-provider'
 import { ThemeScript } from '@/components/theme/theme-script'
+import { Toaster } from '@/components/ui/toaster'
 import { getCurrentUser, getFeatures } from '@/lib/server/session'
 import './globals.css'
 
@@ -27,6 +28,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       <body className={`${GeistSans.variable} ${GeistMono.variable} font-sans antialiased`}>
         <SessionProvider user={user} features={features}>
           {children}
+          <Toaster />
         </SessionProvider>
       </body>
     </html>

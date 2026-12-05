@@ -36,6 +36,8 @@
         <env name="OPENAI_API_KEY" value=""/>
         <env name="GEMINI_API_KEY" value=""/>
         <env name="XAI_API_KEY" value=""/>
+        <env name="GROQ_API_KEY" value=""/>
+        <env name="AI_FALLBACK" value=""/>
         <env name="SESSION_DRIVER" value="array"/>
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>

@@ -9,6 +9,7 @@ import { useAction } from '@/hooks/use-action'
 import { api } from '@/lib/api/client'
 import { formatDate } from '@/lib/format'
 import type { OrganizationInvitation } from '@/lib/types/user'
+import { toast } from '@/lib/toast'
 
 export function InvitationList({ invitations }: { invitations: OrganizationInvitation[] }) {
   const router = useRouter()
@@ -16,6 +17,7 @@ export function InvitationList({ invitations }: { invitations: OrganizationInvit
 
   const answer = (invitation: OrganizationInvitation, accept: boolean) => run(async () => {
     await api.post(`/me/invitations/${invitation.id}/${accept ? 'accept' : 'decline'}`)
+    toast.success(accept ? 'Invitation acceptée.' : 'Invitation refusée.')
     if (accept && invitation.organization) router.push(`/espace/organisations/${invitation.organization.id}`)
     router.refresh()
   })

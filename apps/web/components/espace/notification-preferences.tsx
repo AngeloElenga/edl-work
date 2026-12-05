@@ -7,15 +7,14 @@ import { useAction } from '@/hooks/use-action'
 import { api } from '@/lib/api/client'
 import type { NotificationPreferenceRow } from '@/lib/types/profile'
 import { primaryButton } from './ui'
+import { toast } from '@/lib/toast'
 
 /** Par catégorie : l'application est toujours prévenue ; e-mail et SMS au choix (sécurité verrouillée). */
 export function NotificationPreferences({ rows: initial }: { rows: NotificationPreferenceRow[] }) {
   const { pending, error, run } = useAction()
   const [rows, setRows] = React.useState(initial)
-  const [saved, setSaved] = React.useState(false)
 
   const toggle = (category: string, channel: 'mail' | 'sms') => {
-    setSaved(false)
     setRows(rows.map((row) => (row.category === category ? { ...row, [channel]: !row[channel] } : row)))
   }
 
@@ -26,7 +25,7 @@ export function NotificationPreferences({ rows: initial }: { rows: NotificationP
         { category: row.category, channel: 'sms', enabled: row.sms },
       ]),
     })
-    setSaved(true)
+    toast.success('Préférences enregistrées.')
   })
 
   return (
@@ -56,7 +55,6 @@ export function NotificationPreferences({ rows: initial }: { rows: NotificationP
       </div>
       <p className="mt-3 text-xs text-muted-foreground">Toutes les notifications restent visibles dans la cloche de l’application.</p>
       {error && <Alert tone="error" className="mt-3">{error.message}</Alert>}
-      {saved && <Alert tone="success" className="mt-3">Préférences enregistrées.</Alert>}
       <button type="button" onClick={save} disabled={pending} className={`${primaryButton} mt-4`}>{pending && <Spinner />} Enregistrer les préférences</button>
     </div>
   )

@@ -7,6 +7,7 @@ import { Textarea } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
 import { useAction } from '@/hooks/use-action'
 import { api } from '@/lib/api/client'
+import { toast } from '@/lib/toast'
 
 /** Clôture d'un signalement : sanction appliquée (résolu) ou signalement non fondé (rejeté). */
 export function ReportHandler({ reportId }: { reportId: number }) {
@@ -16,6 +17,7 @@ export function ReportHandler({ reportId }: { reportId: number }) {
 
   const handle = (decision: 'resolved' | 'dismissed') => run(async () => {
     await api.post(`/admin/reports/${reportId}/handle`, { decision, note })
+    toast.success(decision === 'resolved' ? 'Signalement traité.' : 'Signalement classé sans suite.')
     router.refresh()
   })
 

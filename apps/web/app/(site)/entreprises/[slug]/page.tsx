@@ -60,7 +60,7 @@ export default async function OrganizationPage({ params }: Props) {
         </div>
       </header>
 
-      <div className="mt-6 grid items-start gap-6 lg:grid-cols-[1fr_320px]">
+      <div className="mt-6 grid grid-cols-1 items-start gap-6 lg:grid-cols-[1fr_320px]">
         <div className="space-y-6">
           {organization.description && (
             <section className="rounded-xl border border-border bg-card p-6">

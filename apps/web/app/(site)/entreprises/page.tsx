@@ -40,7 +40,7 @@ export default async function OrganizationsPage({ searchParams }: { searchParams
           <p className="text-xs font-bold tracking-[.15em] text-primary">ENTREPRISES</p>
           <h1 className="mt-3 text-4xl font-bold tracking-tight">Les organisations qui recrutent.</h1>
           <p className="mt-3 text-muted-foreground">Entreprises et organismes de formation ; les organisations vérifiées apparaissent en premier.</p>
-          <form className="mt-7 grid gap-2 rounded-xl bg-card p-2 shadow-sm md:grid-cols-[1fr_200px_180px_180px_auto]">
+          <form className="mt-7 grid grid-cols-1 gap-2 rounded-xl bg-card p-2 shadow-sm md:grid-cols-[1fr_200px_180px_180px_auto]">
             <Input name="q" defaultValue={raw.q} placeholder="Nom de l’organisation" aria-label="Nom de l’organisation" />
             <Select name="sector" defaultValue={raw.sector ?? ''} aria-label="Secteur">
               <option value="">Tous les secteurs</option>
@@ -61,7 +61,7 @@ export default async function OrganizationsPage({ searchParams }: { searchParams
         <div className="space-y-4">
         {!results && <Alert tone="error">L’annuaire ne peut pas être chargé pour le moment.</Alert>}
         {results && results.data.length === 0 && <EmptyState icon={Building2} title="Aucune organisation trouvée">Modifiez la recherche ou retirez des filtres.</EmptyState>}
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {results?.data.map((organization) => <OrganizationCard key={organization.id} organization={organization} />)}
         </div>
         {results && <Pagination page={results.meta.current_page} lastPage={results.meta.last_page} href={pageHref} />}

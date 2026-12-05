@@ -39,7 +39,7 @@ export default async function JobPage({ params }: Props) {
   return (
     <div className="container-site py-12">
       <Link href="/emplois" className="inline-flex items-center gap-2 text-sm font-semibold text-primary"><ArrowLeft size={16} /> Retour aux emplois</Link>
-      <div className="mt-6 grid items-start gap-6 lg:grid-cols-[2fr_1fr]">
+      <div className="mt-6 grid grid-cols-1 items-start gap-6 lg:grid-cols-[2fr_1fr]">
         <article className="rounded-xl border border-border bg-card p-7">
           <div className="flex flex-wrap gap-2">
             <span className="rounded-md bg-secondary px-3 py-1 text-xs font-semibold text-primary">{job.contract_type_label}</span>

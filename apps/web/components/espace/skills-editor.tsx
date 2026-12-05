@@ -11,6 +11,7 @@ import { api } from '@/lib/api/client'
 import { SKILL_LEVELS } from '@/lib/profile'
 import type { Skill, SkillLevel } from '@/lib/types/profile'
 import { primaryButton } from './ui'
+import { toast } from '@/lib/toast'
 
 type Row = { name: string; level: SkillLevel }
 
@@ -21,7 +22,6 @@ export function SkillsEditor({ skills }: { skills: Skill[] }) {
   const [name, setName] = React.useState('')
   const [level, setLevel] = React.useState<SkillLevel>('intermediate')
   const [suggestions, setSuggestions] = React.useState<string[]>([])
-  const [saved, setSaved] = React.useState(false)
 
   // Suggestions de compétences déjà connues, pour garder une orthographe commune.
   React.useEffect(() => {
@@ -40,12 +40,11 @@ export function SkillsEditor({ skills }: { skills: Skill[] }) {
     if (value.length < 2 || rows.some((row) => row.name.toLowerCase() === value.toLowerCase()) || rows.length >= 30) return
     setRows([...rows, { name: value, level }])
     setName('')
-    setSaved(false)
   }
 
   const save = () => run(async () => {
     await api.put('/me/skills', { skills: rows })
-    setSaved(true)
+    toast.success('Compétences enregistrées.')
     router.refresh()
   })
 
@@ -68,16 +67,15 @@ export function SkillsEditor({ skills }: { skills: Skill[] }) {
         {rows.map((row, index) => (
           <li key={row.name} className="flex items-center gap-3 rounded-lg bg-secondary px-3 py-2">
             <span className="flex-1 text-sm font-semibold text-primary">{row.name}</span>
-            <select value={row.level} onChange={(e) => { setSaved(false); setRows(rows.map((item, i) => (i === index ? { ...item, level: e.target.value as SkillLevel } : item))) }} aria-label={`Niveau en ${row.name}`} className="h-9 rounded-lg border border-border bg-card px-2 text-sm">
+            <select value={row.level} onChange={(e) => { setRows(rows.map((item, i) => (i === index ? { ...item, level: e.target.value as SkillLevel } : item))) }} aria-label={`Niveau en ${row.name}`} className="h-9 rounded-lg border border-border bg-card px-2 text-sm">
               {SKILL_LEVELS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
             </select>
-            <button type="button" onClick={() => { setSaved(false); setRows(rows.filter((_, i) => i !== index)) }} aria-label={`Retirer ${row.name}`} className="rounded-lg p-1.5 text-muted-foreground hover:text-destructive"><X size={16} /></button>
+            <button type="button" onClick={() => { setRows(rows.filter((_, i) => i !== index)) }} aria-label={`Retirer ${row.name}`} className="rounded-lg p-1.5 text-muted-foreground hover:text-destructive"><X size={16} /></button>
           </li>
         ))}
       </ul>
 
       {error && <Alert tone="error" className="mt-4">{Object.values(error.errors)[0]?.[0] ?? error.message}</Alert>}
-      {saved && <Alert tone="success" className="mt-4">Compétences enregistrées.</Alert>}
       <button type="button" onClick={save} disabled={pending} className={`${primaryButton} mt-5`}>{pending && <Spinner />} Enregistrer mes compétences</button>
     </section>
   )

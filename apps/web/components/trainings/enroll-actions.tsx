@@ -14,6 +14,7 @@ import { useAction } from '@/hooks/use-action'
 import { api } from '@/lib/api/client'
 import { coursePrice } from '@/lib/trainings'
 import type { Course } from '@/lib/types/trainings'
+import { toast } from '@/lib/toast'
 
 /** Inscription, favoris et signalement depuis la fiche d'une formation. */
 export function EnrollActions({ course }: { course: Course }) {
@@ -52,6 +53,7 @@ export function EnrollActions({ course }: { course: Course }) {
   const submit = () => enroll.run(async () => {
     const body = await api.post<{ data: { id: string } }>(`/courses/${course.id}/enroll`)
     setConfirming(false)
+    toast.success('Inscription enregistrée.')
     router.push(`/espace/formations/${body.data.id}`)
     router.refresh()
   })

@@ -59,7 +59,7 @@ export function RegisterForm() {
         </Alert>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field label="Prénom" htmlFor="first_name" error={err('first_name')}>
           <Input {...fieldProps('first_name', err('first_name'))} value={form.first_name} onChange={update('first_name')} autoComplete="given-name" required />
         </Field>
@@ -95,7 +95,7 @@ export function RegisterForm() {
       <fieldset className="space-y-2">
         <legend className="text-sm font-semibold">Ce que vous venez faire sur la plateforme</legend>
         <p className="text-sm text-muted-foreground">Choisissez un ou plusieurs profils. Vous pourrez en ajouter plus tard.</p>
-        <div className="grid gap-2 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           {PROFILES.map(({ key, label, text, icon: Icon }) => {
             const checked = profiles.includes(key)
             return (

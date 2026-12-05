@@ -24,7 +24,7 @@ export default async function AdminUsersPage({ searchParams }: { searchParams: P
   return (
     <>
       <PageHeader eyebrow="ADMINISTRATION" title="Utilisateurs" description={results ? `${results.meta.total} compte${results.meta.total > 1 ? 's' : ''}` : undefined} />
-      <form className="mb-5 grid gap-2 rounded-xl border border-border bg-card p-3 md:grid-cols-[1fr_200px_220px_auto]">
+      <form className="mb-5 grid grid-cols-1 gap-2 rounded-xl border border-border bg-card p-3 md:grid-cols-[1fr_200px_220px_auto]">
         <Input name="q" defaultValue={raw.q} placeholder="Nom, e-mail, téléphone ou EDL-ID" aria-label="Rechercher" />
         <Select name="status" defaultValue={raw.status ?? ''} aria-label="Statut"><option value="">Tous les statuts</option><option value="active">Actifs</option><option value="suspended">Suspendus</option><option value="closed">Fermés</option></Select>
         <Select name="role" defaultValue={raw.role ?? ''} aria-label="Rôle"><option value="">Tous les rôles</option>{Object.entries(ROLE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</Select>

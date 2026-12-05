@@ -14,6 +14,7 @@ import { api } from '@/lib/api/client'
 import { RECOMMENDATIONS, kinshasaDateTime } from '@/lib/jobs'
 import type { ManagedInterview } from '@/lib/types/recruitment'
 import { cn } from '@/lib/utils'
+import { toast } from '@/lib/toast'
 
 const card = 'rounded-xl border border-border bg-card p-5 sm:p-6'
 
@@ -35,6 +36,7 @@ export function InterviewManager({ interview }: { interview: ManagedInterview })
   const sendSlots = () => run(async () => {
     await api.put(`/manage/interviews/${interview.id}/slots`, { slots: slots.filter(Boolean).map(kinshasaDateTime) })
     setSlots([''])
+    toast.success('Créneaux envoyés au candidat.')
     router.refresh()
   })
 
@@ -42,6 +44,7 @@ export function InterviewManager({ interview }: { interview: ManagedInterview })
     event.preventDefault()
     run(async () => {
       await api.post(`/manage/interviews/${interview.id}/report`, { report, rating, recommendation })
+      toast.success('Compte rendu enregistré.')
       router.refresh()
     })
   }
@@ -49,6 +52,7 @@ export function InterviewManager({ interview }: { interview: ManagedInterview })
   const doConfirm = () => run(async () => {
     if (confirm === 'cancel') await api.post(`/manage/interviews/${interview.id}/cancel`, { reason })
     if (confirm === 'no_show') await api.post(`/manage/interviews/${interview.id}/no-show`)
+    toast.success(confirm === 'cancel' ? 'Entretien annulé. Le candidat est prévenu.' : 'Absence enregistrée.')
     setConfirm(null)
     router.refresh()
   })

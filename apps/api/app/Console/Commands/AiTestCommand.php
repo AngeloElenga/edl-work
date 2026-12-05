@@ -23,6 +23,8 @@ class AiTestCommand extends Command
         $primary = config('ai.provider');
         $fallback = config('ai.fallback_provider');
         $this->line('Fournisseur principal : '.($primary ?: 'aucun').' · secours : '.($fallback ?: 'aucun'));
+        $bundle = (string) config('services.ca_bundle');
+        $this->line('Certificats : '.($bundle !== '' && is_file(str_starts_with($bundle, '/') || preg_match('/^[A-Za-z]:/', $bundle) ? $bundle : base_path($bundle)) ? $bundle : 'introuvables ('.($bundle ?: 'CA_BUNDLE vide').')'));
 
         $failures = 0;
         $tested = 0;
@@ -59,7 +61,7 @@ class AiTestCommand extends Command
     private function hint(string $message): string
     {
         return match (true) {
-            str_contains($message, 'cURL error 60'), str_contains($message, 'SSL certificate') => 'PHP ne trouve pas les certificats racine : téléchargez cacert.pem (https://curl.se/docs/caextract.html) et renseignez curl.cainfo et openssl.cafile dans le php.ini (Apache et ligne de commande), puis redémarrez WampServer.',
+            str_contains($message, 'cURL error 60'), str_contains($message, 'SSL certificate') => 'PHP ne trouve pas les certificats racine : placez cacert.pem (https://curl.se/docs/caextract.html) dans storage/cacert.pem, ou indiquez son chemin dans CA_BUNDLE, puis php artisan config:clear.',
             str_contains($message, 'cURL error 6'), str_contains($message, 'cURL error 28'), str_contains($message, 'Could not resolve') => 'Pas de connexion Internet, ou le serveur du fournisseur ne répond pas.',
             str_contains($message, '401'), str_contains($message, '403') => 'Clé refusée : vérifiez la clé et le projet associé chez le fournisseur.',
             str_contains($message, '404') => 'Modèle introuvable : vérifiez le nom du modèle dans config/ai.php ou le .env.',

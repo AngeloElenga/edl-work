@@ -23,7 +23,7 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
   return (
     <>
       <PageHeader eyebrow="PLATEFORME" title="Journal d’audit" description="Toutes les actions sensibles, avec leur auteur et leur motif. Les entrées ne peuvent être ni modifiées ni supprimées." />
-      <form className="mb-5 grid gap-2 rounded-xl border border-border bg-card p-3 md:grid-cols-[1fr_200px_160px_160px_auto]">
+      <form className="mb-5 grid grid-cols-1 gap-2 rounded-xl border border-border bg-card p-3 md:grid-cols-[1fr_200px_160px_160px_auto]">
         <Input name="action" defaultValue={raw.action} placeholder="Action (ex. user., organization.)" aria-label="Action" />
         <Input name="actor" defaultValue={raw.actor} placeholder="Auteur (EDL-ID)" aria-label="Auteur" className="font-mono" />
         <Input name="from" type="date" defaultValue={raw.from} aria-label="Du" />

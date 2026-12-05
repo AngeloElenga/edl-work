@@ -23,7 +23,7 @@ export default async function SavedCoursesPage({ searchParams }: { searchParams:
       {results?.data.length === 0 && <EmptyState icon={Bookmark} title="Aucun favori">Ajoutez des formations à vos favoris depuis le <Link href="/formations" className="font-semibold text-primary">catalogue</Link>.</EmptyState>}
       {results && results.data.length > 0 && (
         <>
-          <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">{results.data.map((course) => <CourseCard key={course.id} course={course} />)}</div>
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">{results.data.map((course) => <CourseCard key={course.id} course={course} />)}</div>
           <div className="mt-6"><Pagination page={results.meta.current_page} lastPage={results.meta.last_page} href={(p) => `/espace/formations/favoris?page=${p}`} /></div>
         </>
       )}

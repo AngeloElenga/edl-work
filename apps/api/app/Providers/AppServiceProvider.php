@@ -6,6 +6,7 @@ use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\ServiceProvider;
@@ -33,6 +34,16 @@ class AppServiceProvider extends ServiceProvider
         Model::shouldBeStrict(! $this->app->isProduction());
 
         JsonResource::withoutWrapping();
+
+        // Certificats racine pour les appels HTTPS sortants (IA, SMS, paiement…).
+        // Sous Windows / WampServer, PHP n'en a pas par défaut : « cURL error 60: SSL certificate problem ».
+        $bundle = (string) config('services.ca_bundle');
+        if ($bundle !== '') {
+            $path = str_starts_with($bundle, '/') || preg_match('/^[A-Za-z]:[\\\\\/]/', $bundle) ? $bundle : base_path($bundle);
+            if (is_file($path)) {
+                Http::globalOptions(['verify' => $path]);
+            }
+        }
 
         $this->configureRateLimiting();
     }

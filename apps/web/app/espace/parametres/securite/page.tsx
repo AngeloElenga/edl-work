@@ -32,7 +32,7 @@ export default async function SecurityPage() {
     <>
       <BackLink href="/espace/parametres">Retour aux paramètres</BackLink>
       <div className="mt-6"><PageHeader eyebrow="MON COMPTE" title="Sécurité et connexions" description="Gérez la sécurité de votre compte et consultez vos connexions." /></div>
-      <div className="grid max-w-5xl items-start gap-5 md:grid-cols-2">
+      <div className="grid grid-cols-1 max-w-5xl items-start gap-5 md:grid-cols-2">
         <section className={card}>
           <KeyRound size={22} className="text-primary" />
           <h2 className="mt-4 text-lg font-bold">Mot de passe</h2>

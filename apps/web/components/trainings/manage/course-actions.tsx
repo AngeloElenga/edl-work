@@ -14,18 +14,18 @@ import { useAction } from '@/hooks/use-action'
 import { api } from '@/lib/api/client'
 import { mediaUrl } from '@/lib/media'
 import type { ManagedCourse } from '@/lib/types/trainings'
+import { toast } from '@/lib/toast'
 
 /** Cycle de vie : publier, archiver, annuler (motif), clôturer (attestations), supprimer un brouillon. */
 export function CourseActions({ course, organizationId }: { course: ManagedCourse; organizationId: string }) {
   const router = useRouter()
   const { pending, error, setError, run } = useAction()
-  const [message, setMessage] = React.useState<string | null>(null)
   const [dialog, setDialog] = React.useState<'cancel' | 'delete' | 'finalize' | null>(null)
   const [reason, setReason] = React.useState('')
 
   const call = (path: string, body?: Record<string, unknown>, after?: () => void) => run(async () => {
     const result = await api.post<{ message?: string }>(`/manage/courses/${course.id}/${path}`, body)
-    setMessage(result.message ?? null)
+    if (result.message) toast.success(result.message)
     setDialog(null)
     after?.()
     router.refresh()
@@ -48,7 +48,6 @@ export function CourseActions({ course, organizationId }: { course: ManagedCours
         {course.status !== 'draft' && <Button variant="outline" size="xl" onClick={() => setDialog('cancel')}><Ban className="size-4" aria-hidden />Annuler la formation</Button>}
         {course.status === 'draft' && <Button variant="outline" size="xl" onClick={() => setDialog('delete')}><Trash2 className="size-4" aria-hidden />Supprimer le brouillon</Button>}
       </div>
-      {message && <Alert tone="success">{message}</Alert>}
       {error && !dialog && <Alert tone="error">{error.message}</Alert>}
 
       <Dialog open={dialog === 'cancel'} onClose={close} title="Annuler la formation">

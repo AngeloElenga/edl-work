@@ -9,6 +9,7 @@ import { useAction } from '@/hooks/use-action'
 import { api } from '@/lib/api/client'
 import { formatRelative } from '@/lib/format'
 import type { DeviceSession } from '@/lib/types/profile'
+import { toast } from '@/lib/toast'
 
 /** Appareils connectés et déconnexion à distance. */
 export function SessionList({ sessions }: { sessions: DeviceSession[] }) {
@@ -16,8 +17,8 @@ export function SessionList({ sessions }: { sessions: DeviceSession[] }) {
   const { pending, error, run } = useAction()
   const others = sessions.filter((session) => !session.current)
 
-  const revoke = (id: number) => run(async () => { await api.delete(`/auth/sessions/${id}`); router.refresh() })
-  const revokeOthers = () => run(async () => { await api.delete('/auth/sessions'); router.refresh() })
+  const revoke = (id: number) => run(async () => { await api.delete(`/auth/sessions/${id}`); toast.success('Appareil déconnecté.'); router.refresh() })
+  const revokeOthers = () => run(async () => { await api.delete('/auth/sessions'); toast.success('Les autres appareils sont déconnectés.'); router.refresh() })
 
   return (
     <div className="mt-4 space-y-3">

@@ -26,7 +26,7 @@ export default async function AdminDashboardPage() {
   return (
     <>
       <PageHeader eyebrow="ADMINISTRATION" title="Tableau de bord" description={`Indicateurs de la plateforme · ${formatDateTime(data.generated_at)}`} />
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {blocks.map(({ title, icon: Icon, href, main, lines }) => {
           const content = (
             <>

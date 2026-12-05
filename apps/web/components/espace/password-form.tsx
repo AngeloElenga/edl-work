@@ -9,6 +9,7 @@ import { Spinner } from '@/components/ui/spinner'
 import { useAction } from '@/hooks/use-action'
 import { api } from '@/lib/api/client'
 import { primaryButton } from './ui'
+import { toast } from '@/lib/toast'
 
 export function PasswordForm({ hasPassword }: { hasPassword: boolean }) {
   const router = useRouter()
@@ -16,13 +17,12 @@ export function PasswordForm({ hasPassword }: { hasPassword: boolean }) {
   const [current, setCurrent] = React.useState('')
   const [password, setPassword] = React.useState('')
   const [confirmation, setConfirmation] = React.useState('')
-  const [done, setDone] = React.useState<string | null>(null)
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault()
     run(async () => {
       const body = await api.put<{ message?: string }>('/auth/password', { current_password: current || null, password, password_confirmation: confirmation })
-      setDone(body.message ?? 'Mot de passe modifié.')
+      toast.success(body.message ?? 'Mot de passe modifié.')
       setCurrent(''); setPassword(''); setConfirmation('')
       router.refresh()
     })
@@ -30,7 +30,6 @@ export function PasswordForm({ hasPassword }: { hasPassword: boolean }) {
 
   return (
     <form onSubmit={submit} className="mt-4 space-y-4" noValidate>
-      {done && <Alert tone="success">{done}</Alert>}
       {error && Object.keys(error.errors).length === 0 && <Alert tone="error">{error.message}</Alert>}
       {hasPassword && (
         <Field label="Mot de passe actuel" htmlFor="current_password" error={error?.field('current_password')}>

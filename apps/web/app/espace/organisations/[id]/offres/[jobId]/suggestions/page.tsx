@@ -33,7 +33,7 @@ export default async function SuggestedCandidatesPage({ params }: { params: Prom
       {!features.ai_matching && <Alert tone="info">Les suggestions de candidats ne sont pas encore ouvertes sur la plateforme.</Alert>}
       {features.ai_matching && !suggestions && <Alert tone="error">Les suggestions ne peuvent pas être chargées pour le moment.</Alert>}
       {suggestions?.length === 0 && <p className="rounded-xl border border-border bg-card p-8 text-center text-sm text-muted-foreground">Aucun profil à suggérer pour l’instant.</p>}
-      <div className="grid gap-5 xl:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
         {suggestions?.map(({ candidate, match }) => (
           <div key={candidate.edl_id} className="flex flex-col gap-3">
             <Link href={`/profils/${candidate.edl_id}`} target="_blank" className="flex items-center gap-3 rounded-xl border border-border bg-card p-4 hover:bg-muted/60">

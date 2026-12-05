@@ -35,4 +35,9 @@ return [
         ],
     ],
 
+
+    // Fichier des autorités de certification pour les appels HTTPS sortants (indispensable sous WampServer).
+    // Source : https://curl.se/docs/caextract.html — à remplacer par une version récente de temps en temps.
+    'ca_bundle' => env('CA_BUNDLE', 'storage/cacert.pem'),
+
 ];

@@ -64,7 +64,7 @@ export default async function TeachingPage() {
         </div>
       )}
 
-      <div className="mb-6 grid gap-3 sm:grid-cols-3">
+      <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
         {[
           { label: 'Formations', value: list.length, hint: `${published} publiée(s)`, icon: Presentation },
           { label: 'Apprenants inscrits', value: learners, hint: 'Toutes formations confondues', icon: UsersRound },

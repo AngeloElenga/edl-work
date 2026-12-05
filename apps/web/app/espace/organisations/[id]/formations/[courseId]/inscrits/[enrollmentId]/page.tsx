@@ -46,7 +46,7 @@ export default async function LearnerPage({ params }: { params: Promise<{ id: st
       </div>
       <div className="mt-4"><LearnerActions learner={enrollment} manager={manager} certificateType={course!.certificate_type} /></div>
 
-      <div className="mt-6 grid items-start gap-5 lg:grid-cols-[1.4fr_1fr]">
+      <div className="mt-6 grid grid-cols-1 items-start gap-5 lg:grid-cols-[1.4fr_1fr]">
         <div className="space-y-5">
           {detail.lessons.length > 0 && (
             <Section title="Leçons" description={`${eligibility.lessons.done} sur ${eligibility.lessons.total} terminées`}>

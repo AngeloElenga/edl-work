@@ -36,7 +36,7 @@ export default async function InterviewPage({ params }: { params: Promise<{ id: 
         <InterviewStatusBadge interview={interview} />
       </div>
 
-      <div className="mt-6 grid max-w-5xl items-start gap-5 lg:grid-cols-2">
+      <div className="mt-6 grid grid-cols-1 max-w-5xl items-start gap-5 lg:grid-cols-2">
         <div className="flex flex-col gap-5">
           <Section title="Informations de l’entretien">
             <div className="mt-5 flex flex-col gap-4 text-sm text-muted-foreground">

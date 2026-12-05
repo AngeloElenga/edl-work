@@ -51,7 +51,7 @@ export default async function OrganizationCoursesPage({ params }: { params: Prom
       </div>
 
       {stats && (
-        <div className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <Stat label="Apprenants" value={stats.learners} hint={`${stats.active} en cours`} />
           <Stat label="Taux de réussite" value={stats.completion_rate !== null ? `${stats.completion_rate} %` : '—'} hint={`${stats.completed} formation(s) terminée(s)`} />
           <Stat label="Règlements à confirmer" value={stats.pending_payments} hint={stats.refunds_due ? `${stats.refunds_due} remboursement(s) à effectuer` : undefined} />

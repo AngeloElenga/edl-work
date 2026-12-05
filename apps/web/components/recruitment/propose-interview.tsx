@@ -15,6 +15,7 @@ import { api } from '@/lib/api/client'
 import { INTERVIEW_TYPES, kinshasaDateTime } from '@/lib/jobs'
 import { emptyLocation, LocationFields } from '@/components/geo/location-fields'
 import type { City } from '@/lib/types/jobs'
+import { toast } from '@/lib/toast'
 
 /** Proposer 1 à 5 créneaux : le candidat en choisit un, ou en demande d'autres. */
 export function ProposeInterview({ applicationId, organizationId, cities }: { applicationId: string; organizationId: string; cities: City[] }) {
@@ -42,6 +43,7 @@ export function ProposeInterview({ applicationId, organizationId, cities }: { ap
         instructions: instructions || null,
       })
       setOpen(false)
+      toast.success('Entretien proposé. Le candidat est prévenu.')
       router.push(`/espace/organisations/${organizationId}/entretiens/${body.data.id}`)
       router.refresh()
     })
@@ -55,7 +57,7 @@ export function ProposeInterview({ applicationId, organizationId, cities }: { ap
       <Dialog open={open} onClose={() => setOpen(false)} title="Proposer un entretien">
         <form onSubmit={submit} className="space-y-4" noValidate>
           {error && !slotError && Object.keys(error.errors).length === 0 && <Alert tone="error">{error.message}</Alert>}
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label="Type" htmlFor="type"><Select id="type" value={type} onChange={(e) => setType(e.target.value)}>{INTERVIEW_TYPES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</Select></Field>
             <Field label="Durée (minutes)" htmlFor="duration" error={error?.field('duration_minutes')}><Input id="duration" type="number" min={10} max={480} value={duration} onChange={(e) => setDuration(e.target.value)} /></Field>
           </div>
@@ -71,7 +73,7 @@ export function ProposeInterview({ applicationId, organizationId, cities }: { ap
             {slotError && <p role="alert" className="text-sm text-destructive">{slotError}</p>}
           </fieldset>
           {type === 'in_person' && (
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <LocationFields value={place} onChange={setPlace} cities={cities} quartiers={false} locality={false} idPrefix="interview-" />
               <Field label="Adresse" htmlFor="location" error={error?.field('location')}><Input id="location" value={location} onChange={(e) => setLocation(e.target.value)} maxLength={255} /></Field>
             </div>

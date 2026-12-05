@@ -9,6 +9,7 @@ use App\Models\JobOffer;
 use App\Models\User;
 use App\Services\Features\Features;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Sleep;
 use Illuminate\Support\Facades\Storage;
 use Laravel\Sanctum\Sanctum;
 use ZipArchive;
@@ -90,12 +91,13 @@ class AiAssistantTest extends JobTestCase
         $this->open('ai_job_writing');
         config([
             'ai.provider' => 'gemini', 'ai.gemini.key' => 'gemini-test',
-            'ai.fallback_provider' => 'grok', 'ai.grok.key' => 'xai-test',
+            'ai.fallback_provider' => 'groq', 'ai.groq.key' => 'groq-test',
         ]);
+        Sleep::fake(); // les nouvelles tentatives (429) n'attendent pas pendant les tests
         Http::fake([
             'generativelanguage.googleapis.com/*' => Http::response(['error' => ['message' => 'quota']], 429),
-            'api.x.ai/*' => Http::response([
-                'model' => 'grok-test',
+            'api.groq.com/*' => Http::response([
+                'model' => 'groq-test',
                 'choices' => [['message' => ['content' => json_encode(['description' => 'Poste de comptable au siège.', 'skills' => []])]]],
                 'usage' => ['prompt_tokens' => 50, 'completion_tokens' => 30],
             ]),
@@ -107,7 +109,9 @@ class AiAssistantTest extends JobTestCase
             ->assertJsonPath('data.generated', true);
 
         $this->assertDatabaseHas('ai_requests', ['provider' => 'gemini', 'status' => 'failed']);
-        $this->assertDatabaseHas('ai_requests', ['provider' => 'grok', 'status' => 'ok', 'model' => 'grok-test']);
+        $this->assertDatabaseHas('ai_requests', ['provider' => 'groq', 'status' => 'ok', 'model' => 'groq-test']);
+        // Gemini saturé : trois essais (dont deux nouvelles tentatives) avant le secours.
+        Http::assertSentCount(4);
         Http::assertSent(fn ($request) => str_contains($request->url(), 'generativelanguage') && $request['reasoning_effort'] === 'low' && $request->hasHeader('Authorization', 'Bearer gemini-test'));
     }
 

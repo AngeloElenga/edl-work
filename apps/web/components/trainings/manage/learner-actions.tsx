@@ -13,6 +13,7 @@ import { useAction } from '@/hooks/use-action'
 import { api } from '@/lib/api/client'
 import { formatMoney } from '@/lib/format'
 import type { Learner } from '@/lib/types/trainings'
+import { toast } from '@/lib/toast'
 
 type Action = 'confirm-payment' | 'waive' | 'refunded' | 'cancel' | 'certificate'
 
@@ -49,6 +50,7 @@ export function LearnerActions({ learner, manager, certificateType }: { learner:
     run(async () => {
       await api.post(`/manage/enrollments/${learner.id}/${open}`, config.field ? { [config.field]: text.trim() || null } : {})
       close()
+      toast.success('Inscription mise à jour.')
       router.refresh()
     })
   }
@@ -104,6 +106,7 @@ export function AssignMembers({ courseId, members }: { courseId: string; members
     run(async () => {
       const body = await api.post<{ message?: string }>(`/manage/courses/${courseId}/assignments`, { user_ids: selected, due_at: due || null })
       setMessage(body.message ?? null)
+      if (body.message) toast.success(body.message)
       setSelected([])
       setOpen(false)
       router.refresh()

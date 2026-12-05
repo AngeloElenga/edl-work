@@ -16,6 +16,7 @@ import { api } from '@/lib/api/client'
 import { formatDate } from '@/lib/format'
 import { MEMBER_ROLES, roleAtLeast } from '@/lib/organizations'
 import type { OrganizationDetail, OrganizationInvitation, OrganizationMember } from '@/lib/types/user'
+import { toast } from '@/lib/toast'
 
 type Pending = { kind: 'remove' | 'transfer'; member: OrganizationMember } | { kind: 'leave' } | null
 
@@ -26,7 +27,6 @@ export function TeamManager({ organization, members, invitations }: { organizati
   const action = useAction()
   const [identifier, setIdentifier] = React.useState('')
   const [role, setRole] = React.useState('recruiter')
-  const [sent, setSent] = React.useState<string | null>(null)
   const [pending, setPending] = React.useState<Pending>(null)
 
   const base = `/organizations/${organization.id}`
@@ -37,7 +37,7 @@ export function TeamManager({ organization, members, invitations }: { organizati
     event.preventDefault()
     invite.run(async () => {
       const body = await api.post<{ message?: string }>(`${base}/invitations`, { identifier, role })
-      setSent(body.message ?? 'Invitation envoyée.')
+      toast.success(body.message ?? 'Invitation envoyée.')
       setIdentifier('')
       router.refresh()
     })
@@ -69,7 +69,7 @@ export function TeamManager({ organization, members, invitations }: { organizati
   })
 
   return (
-    <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(300px,1fr)]">
+    <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(300px,1fr)]">
       <section className="rounded-xl border border-border bg-card p-5 sm:p-6">
         <h2 className="text-lg font-bold">Membres ({members.length})</h2>
         {action.error && !pending && <Alert tone="error" className="mt-4">{action.error.message}</Alert>}
@@ -110,7 +110,7 @@ export function TeamManager({ organization, members, invitations }: { organizati
             <p className="mt-1 text-sm text-muted-foreground">Par téléphone ou e-mail. S’il n’a pas encore de compte, il pourra le créer avec cette coordonnée.</p>
             <form onSubmit={sendInvitation} className="mt-4 space-y-3" noValidate>
               <Field label="Téléphone ou e-mail" htmlFor="identifier" error={invite.error?.field('identifier')}>
-                <Input id="identifier" value={identifier} onChange={(e) => { setSent(null); setIdentifier(e.target.value) }} placeholder="0812345678" />
+                <Input id="identifier" value={identifier} onChange={(e) => setIdentifier(e.target.value)} placeholder="0812345678" />
               </Field>
               <Field label="Rôle" htmlFor="role" hint={MEMBER_ROLES.find((item) => item.value === role)?.text}>
                 <Select id="role" value={role} onChange={(e) => setRole(e.target.value)}>
@@ -118,7 +118,6 @@ export function TeamManager({ organization, members, invitations }: { organizati
                 </Select>
               </Field>
               {invite.error && !invite.error.field('identifier') && <Alert tone="error">{invite.error.message}</Alert>}
-              {sent && <Alert tone="success">{sent}</Alert>}
               <button type="submit" disabled={invite.pending || !identifier} className={primaryButton}>{invite.pending ? <Spinner /> : <UserPlus size={16} />} Envoyer l’invitation</button>
             </form>
           </section>

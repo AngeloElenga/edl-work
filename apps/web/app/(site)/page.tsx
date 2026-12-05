@@ -37,7 +37,7 @@ export default async function HomePage() {
   return (
     <>
       <section className="overflow-hidden bg-hero">
-        <div className="container-site grid items-center gap-10 pt-12 lg:grid-cols-[1.05fr_.95fr] lg:gap-16 lg:pt-16">
+        <div className="container-site grid grid-cols-1 items-center gap-10 pt-12 lg:grid-cols-[1.05fr_.95fr] lg:gap-16 lg:pt-16">
           <div className="pb-12 lg:pb-20">
             <div className="inline-flex items-center gap-2 rounded-full border border-primary/15 bg-card px-3 py-1.5 text-xs font-bold tracking-wide text-primary"><Sparkles size={14} /> VOTRE AVENIR, NOTRE PRIORITÉ</div>
             <h1 className="mt-6 max-w-2xl text-balance text-4xl font-bold leading-[1.1] tracking-[-.045em] sm:text-5xl xl:text-[62px]">Votre avenir professionnel <span className="text-primary">commence ici.</span></h1>
@@ -83,7 +83,7 @@ export default async function HomePage() {
       </section>
 
       <section className="border-b border-border bg-card">
-        <div className="container-site grid gap-6 py-8 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="container-site grid grid-cols-1 gap-6 py-8 sm:grid-cols-2 lg:grid-cols-4">
           {pillars.map(({ icon: Icon, title, text, href }) => (
             <Link key={title} href={href} className="group flex items-start gap-3">
               <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-secondary text-primary"><Icon size={21} /></span>
@@ -103,7 +103,7 @@ export default async function HomePage() {
           <Link href="/emplois" className="inline-flex items-center gap-2 text-sm font-bold text-primary hover:underline">Voir tous les emplois <ArrowRight size={17} /></Link>
         </div>
         {latest && latest.data.length > 0 ? (
-          <div className="mt-8 grid gap-4 md:grid-cols-3">{latest.data.map((job) => <JobCard key={job.id} job={job} />)}</div>
+          <div className="mt-8 grid grid-cols-1 gap-4 md:grid-cols-3">{latest.data.map((job) => <JobCard key={job.id} job={job} />)}</div>
         ) : (
           <div className="mt-8 rounded-xl border border-border bg-card p-10 text-center">
             <p className="font-semibold">Les premières offres arrivent bientôt.</p>
@@ -113,7 +113,7 @@ export default async function HomePage() {
       </section>
 
       <section className="bg-card py-16 sm:py-20">
-        <div className="container-site grid items-center gap-12 lg:grid-cols-2">
+        <div className="container-site grid grid-cols-1 items-center gap-12 lg:grid-cols-2">
           <div>
             <p className="text-xs font-bold tracking-[.15em] text-primary">COMMENT ÇA MARCHE</p>
             <h2 className="mt-3 max-w-lg text-balance text-3xl font-bold tracking-tight sm:text-4xl">Un monde d’opportunités, à portée de main.</h2>
@@ -141,11 +141,11 @@ export default async function HomePage() {
           <Link href="/formations" className="inline-flex items-center gap-2 text-sm font-bold text-primary">Découvrir les formations <ArrowRight size={17} /></Link>
         </div>
         {courses && courses.data.length > 0 ? (
-          <div className="mt-8 grid gap-5 md:grid-cols-3">
+          <div className="mt-8 grid grid-cols-1 gap-5 md:grid-cols-3">
             {courses.data.map((course) => <CourseCard key={course.id} course={course} />)}
           </div>
         ) : (
-        <div className="mt-8 grid gap-4 md:grid-cols-3">
+        <div className="mt-8 grid grid-cols-1 gap-4 md:grid-cols-3">
           {PREVIEW_COURSES.map((course, i) => (
             <Link href="/formations" key={course.title} className="group overflow-hidden rounded-xl border border-border bg-card">
               <div className="flex h-32 items-end justify-between bg-secondary p-5 text-primary"><BookOpen size={34} strokeWidth={1.5} /><span className="font-mono text-sm">0{i + 1}</span></div>

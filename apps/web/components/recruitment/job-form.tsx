@@ -16,6 +16,7 @@ import { CONTRACT_TYPES, EDUCATION_LEVELS, SALARY_PERIODS, WORKPLACE_TYPES, WORK
 import { LocationFields, locationFrom, locationPayload } from '@/components/geo/location-fields'
 import type { City, JobCategory } from '@/lib/types/jobs'
 import type { ManagedJob } from '@/lib/types/recruitment'
+import { toast } from '@/lib/toast'
 
 const card = 'rounded-xl border border-border bg-card p-5 sm:p-6'
 
@@ -26,7 +27,6 @@ export function JobForm({ organizationId, job, categories, cities }: Props) {
   const router = useRouter()
   const { enabled } = useSession()
   const { pending, error, run } = useAction()
-  const [saved, setSaved] = React.useState(false)
   const [form, setForm] = React.useState({
     title: job?.title ?? '',
     category_id: job?.category_id ? String(job.category_id) : '',
@@ -58,7 +58,6 @@ export function JobForm({ organizationId, job, categories, cities }: Props) {
 
   /** Proposition de l'assistant : remplit les champs, que le recruteur relit avant d'enregistrer. */
   const applyDraft = (draft: JobDraft) => {
-    setSaved(false)
     setForm((current) => ({
       ...current,
       description: draft.description || current.description,
@@ -73,7 +72,6 @@ export function JobForm({ organizationId, job, categories, cities }: Props) {
   const [location, setLocation] = React.useState(() => locationFrom(job ?? {}))
 
   const set = (name: keyof typeof form) => (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
-    setSaved(false)
     setForm((current) => ({ ...current, [name]: event.target.value }))
   }
 
@@ -125,7 +123,7 @@ export function JobForm({ organizationId, job, categories, cities }: Props) {
     run(async () => {
       if (job) {
         await api.put(`/manage/jobs/${job.id}`, body)
-        setSaved(true)
+        toast.success('Offre enregistrée.')
         router.refresh()
       } else {
         const created = await api.post<{ data: { id: string } }>(`/organizations/${organizationId}/jobs`, body)
@@ -140,11 +138,10 @@ export function JobForm({ organizationId, job, categories, cities }: Props) {
   return (
     <form onSubmit={submit} className="space-y-5" noValidate>
       {error && <Alert tone="error">{Object.keys(error.errors).length ? 'Certains champs sont à corriger.' : error.message}</Alert>}
-      {saved && <Alert tone="success">Offre enregistrée.</Alert>}
 
       <section className={card}>
         <h2 className="text-lg font-bold">Le poste</h2>
-        <div className="mt-5 grid gap-4 sm:grid-cols-2">
+        <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Intitulé du poste" htmlFor="title" error={err('title')} className="sm:col-span-2"><Input {...fieldProps('title', err('title'))} value={form.title} onChange={set('title')} maxLength={150} placeholder="Ex. Comptable" /></Field>
           <Field label="Catégorie" htmlFor="category_id" error={err('category_id')}>
             <Select {...fieldProps('category_id', err('category_id'))} value={form.category_id} onChange={set('category_id')}>
@@ -176,7 +173,7 @@ export function JobForm({ organizationId, job, categories, cities }: Props) {
           <Field label="Présentation du poste" htmlFor="description" error={err('description')} hint="30 caractères au moins."><Textarea {...fieldProps('description', err('description'))} value={form.description} onChange={set('description')} rows={6} maxLength={10000} /></Field>
           <Field label="Missions" htmlFor="missions" error={err('missions')}><Textarea {...fieldProps('missions', err('missions'))} value={form.missions} onChange={set('missions')} rows={4} maxLength={5000} /></Field>
           <Field label="Profil recherché" htmlFor="requirements" error={err('requirements')}><Textarea {...fieldProps('requirements', err('requirements'))} value={form.requirements} onChange={set('requirements')} rows={4} maxLength={5000} /></Field>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label="Niveau d’études minimum" htmlFor="education_level" error={err('education_level')}>
               <Select {...fieldProps('education_level', err('education_level'))} value={form.education_level} onChange={set('education_level')}>
                 <option value="">Non exigé</option>
@@ -208,7 +205,7 @@ export function JobForm({ organizationId, job, categories, cities }: Props) {
 
       <section className={card}>
         <h2 className="text-lg font-bold">Salaire</h2>
-        <div className="mt-5 grid gap-4 sm:grid-cols-4">
+        <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-4">
           <Field label="Minimum" htmlFor="salary_min" error={err('salary_min')}><Input {...fieldProps('salary_min', err('salary_min'))} type="number" min={0} value={form.salary_min} onChange={set('salary_min')} /></Field>
           <Field label="Maximum" htmlFor="salary_max" error={err('salary_max')}><Input {...fieldProps('salary_max', err('salary_max'))} type="number" min={0} value={form.salary_max} onChange={set('salary_max')} /></Field>
           <Field label="Devise" htmlFor="salary_currency" error={err('salary_currency')}>
@@ -224,8 +221,8 @@ export function JobForm({ organizationId, job, categories, cities }: Props) {
       <section className={card}>
         <h2 className="text-lg font-bold">Lieu</h2>
         {form.workplace_type === 'remote' && <p className="mt-1 text-sm text-muted-foreground">Poste en télétravail : le lieu est facultatif, l’offre est proposée dans toutes les villes.</p>}
-        <div className="mt-5 grid gap-4 sm:grid-cols-2">
-          <LocationFields value={location} onChange={(value) => { setSaved(false); setLocation(value) }} cities={cities} error={err} required={form.workplace_type !== 'remote'} />
+        <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <LocationFields value={location} onChange={(value) => { setLocation(value) }} cities={cities} error={err} required={form.workplace_type !== 'remote'} />
           <Field label="Adresse" htmlFor="address" error={err('address')}><Input {...fieldProps('address', err('address'))} value={form.address} onChange={set('address')} maxLength={255} /></Field>
         </div>
         <div className="mt-4 flex flex-wrap items-center gap-2 text-sm">

@@ -69,7 +69,7 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
         ) : map ? (
           <div className="mt-7"><JobsMap jobs={results.data} /></div>
         ) : results.data.length ? (
-          <div className="mt-7 grid gap-4 md:grid-cols-3">{results.data.map((job) => <JobCard key={job.id} job={job} />)}</div>
+          <div className="mt-7 grid grid-cols-1 gap-4 md:grid-cols-3">{results.data.map((job) => <JobCard key={job.id} job={job} />)}</div>
         ) : (
           <div className="mt-7 rounded-xl border border-border bg-card p-10 text-center">
             <p className="font-semibold">Aucune offre ne correspond à votre recherche.</p>

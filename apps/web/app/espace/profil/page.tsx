@@ -33,7 +33,7 @@ export default async function ProfilePage() {
         </div>
       )}
 
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(280px,1fr)]">
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.65fr)_minmax(280px,1fr)]">
         <div className="flex flex-col gap-5">
           <section className="overflow-hidden rounded-xl border border-border bg-card">
             <div className="h-24 bg-secondary" />

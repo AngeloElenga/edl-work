@@ -12,6 +12,7 @@ import { useAction } from '@/hooks/use-action'
 import { api } from '@/lib/api/client'
 import type { ManagedJob } from '@/lib/types/recruitment'
 import { JobStatusBadge } from './job-status-badge'
+import { toast } from '@/lib/toast'
 
 export function JobActionsPanel({ organizationId, job }: { organizationId: string; job: ManagedJob }) {
   const router = useRouter()
@@ -19,10 +20,10 @@ export function JobActionsPanel({ organizationId, job }: { organizationId: strin
   const [confirm, setConfirm] = React.useState<'close' | 'delete' | null>(null)
   const base = `/espace/organisations/${organizationId}`
 
-  const publish = () => run(async () => { await api.post(`/manage/jobs/${job.id}/publish`); router.refresh() })
+  const publish = () => run(async () => { await api.post(`/manage/jobs/${job.id}/publish`); toast.success('Offre publiée.'); router.refresh() })
   const doConfirm = () => run(async () => {
-    if (confirm === 'close') { await api.post(`/manage/jobs/${job.id}/close`); setConfirm(null); router.refresh() }
-    if (confirm === 'delete') { await api.delete(`/manage/jobs/${job.id}`); setConfirm(null); router.push(`${base}/offres`); router.refresh() }
+    if (confirm === 'close') { await api.post(`/manage/jobs/${job.id}/close`); setConfirm(null); toast.success('Offre clôturée.'); router.refresh() }
+    if (confirm === 'delete') { await api.delete(`/manage/jobs/${job.id}`); setConfirm(null); toast.success('Offre supprimée.'); router.push(`${base}/offres`); router.refresh() }
   })
 
   return (
