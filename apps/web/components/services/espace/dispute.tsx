@@ -114,7 +114,7 @@ export function DisputeView({ dispute, canWithdraw }: { dispute: Dispute; canWit
         <h2 className="text-lg font-bold">Échanges et preuves</h2>
         <p className="mt-1 text-sm text-muted-foreground">Visibles des deux parties et de l’équipe de médiation.</p>
         <div className="mt-4">
-          <MessageThread messages={dispute.messages} postUrl={`/disputes/${dispute.id}/messages`} fileUrl={(message) => `/bff/disputes/${dispute.id}/messages/${message.id}/file`}
+          <MessageThread messages={dispute.messages} postUrl={`/disputes/${dispute.id}/messages`} fileBase={`/bff/disputes/${dispute.id}/messages`}
             disabled={open ? null : 'Ce litige est clos.'} placeholder="Votre message ou votre réponse…" onSent={() => router.refresh()} />
         </div>
       </section>

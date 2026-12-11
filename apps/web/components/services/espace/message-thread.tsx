@@ -12,12 +12,13 @@ import type { ThreadMessage } from '@/lib/types/services'
 import { cn } from '@/lib/utils'
 
 /** Fil de messages entre les parties (ou d'un litige) : les événements du contrat y sont écrits par la plateforme. */
-export function MessageThread({ messages: initial, loadUrl, postUrl, fileUrl, disabled, placeholder = 'Écrire un message…', onSent }: {
+export function MessageThread({ messages: initial, loadUrl, postUrl, fileBase, disabled, placeholder = 'Écrire un message…', onSent }: {
   messages?: ThreadMessage[]
   onSent?: () => void
   loadUrl?: string
   postUrl: string
-  fileUrl: (message: ThreadMessage) => string
+  /** Adresse des pièces jointes, sans l'identifiant du message (une chaîne : une page serveur ne peut pas passer de fonction). */
+  fileBase: string
   disabled?: string | null
   placeholder?: string
 }) {
@@ -77,7 +78,7 @@ export function MessageThread({ messages: initial, loadUrl, postUrl, fileUrl, di
               <div className={cn('max-w-[80%] rounded-2xl px-3.5 py-2.5 text-sm', message.mine ? 'bg-primary text-primary-foreground' : message.mediator ? 'border border-primary/40 bg-secondary' : 'bg-card')}>
                 <p className="text-xs font-semibold opacity-80">{message.mediator && <ShieldCheck size={12} className="mr-1 inline" />}{message.mediator ? 'Médiation EDL' : message.author?.full_name} · {formatDateTime(message.created_at)}</p>
                 <p className="mt-1 whitespace-pre-line break-words">{message.body}</p>
-                {message.file && <a href={fileUrl(message)} className="mt-1.5 inline-flex items-center gap-1.5 font-semibold underline"><FileText size={13} />{message.file.name}</a>}
+                {message.file && <a href={`${fileBase}/${message.id}/file`} className="mt-1.5 inline-flex items-center gap-1.5 font-semibold underline"><FileText size={13} />{message.file.name}</a>}
               </div>
             </div>
           ))}

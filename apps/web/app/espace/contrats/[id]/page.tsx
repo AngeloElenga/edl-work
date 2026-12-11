@@ -87,7 +87,7 @@ export default async function ContractPage({ params }: Props) {
 
           <Section title="Messages" description="Échangez ici plutôt qu’ailleurs : les messages et les événements du contrat servent de preuve en cas de désaccord.">
             <div className="mt-4">
-              <MessageThread loadUrl={`/contracts/${contract.id}/messages`} postUrl={`/contracts/${contract.id}/messages`} fileUrl={(message) => `/bff/contracts/${contract.id}/messages/${message.id}/file`}
+              <MessageThread loadUrl={`/contracts/${contract.id}/messages`} postUrl={`/contracts/${contract.id}/messages`} fileBase={`/bff/contracts/${contract.id}/messages`}
                 disabled={contract.status === 'cancelled' && contract.cancelled_at && Date.now() - new Date(contract.cancelled_at).getTime() > 30 * 86_400_000 ? 'Messagerie fermée : contrat annulé depuis plus de 30 jours.' : null} />
             </div>
           </Section>

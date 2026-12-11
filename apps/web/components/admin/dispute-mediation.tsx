@@ -61,7 +61,7 @@ export function DisputeMediation({ dispute }: { dispute: Dispute }) {
         <h2 className="text-lg font-bold">Échanges du litige</h2>
         <p className="mt-1 text-sm text-muted-foreground">Vos messages sont vus des deux parties, signés « Médiation EDL ».</p>
         <div className="mt-4">
-          <MessageThread messages={dispute.messages} postUrl={`/admin/disputes/${dispute.id}/messages`} fileUrl={(message) => `/bff/disputes/${dispute.id}/messages/${message.id}/file`}
+          <MessageThread messages={dispute.messages} postUrl={`/admin/disputes/${dispute.id}/messages`} fileBase={`/bff/disputes/${dispute.id}/messages`}
             disabled={active ? null : 'Litige clos.'} placeholder="Message aux deux parties…" onSent={() => router.refresh()} />
         </div>
       </section>
