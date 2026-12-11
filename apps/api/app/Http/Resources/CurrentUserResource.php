@@ -52,6 +52,9 @@ class CurrentUserResource extends JsonResource
                 'seek_jobs' => $this->canSeekJobs(),
                 'recruit' => ! $this->isStaff() && $this->isRecruiterAccount(),
                 'teach' => $this->teaches(),
+                'provide' => $this->provides(),
+                // Publier des missions : tout compte personnel (particulier ou pour son organisation).
+                'hire_services' => ! $this->isStaff(),
             ],
             'created_at' => $this->created_at?->toIso8601String(),
         ];

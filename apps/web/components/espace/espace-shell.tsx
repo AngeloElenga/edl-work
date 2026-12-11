@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import {
-  ArrowLeft, Award, Bell, Presentation, QrCode, BookOpen, BookmarkCheck, BriefcaseBusiness, CalendarDays, CircleHelp, FileText, GraduationCap,
+  ArrowLeft, Award, Bell, ClipboardList, FileSignature, Presentation, QrCode, Scale, Wrench, BookOpen, BookmarkCheck, BriefcaseBusiness, CalendarDays, CircleHelp, FileText, GraduationCap,
   BadgeCheck, Building2, Flag, LayoutDashboard, MailOpen, MapPinned, Menu, Plus, ScrollText, Settings, ShieldAlert, ShieldCheck, Sparkles, ToggleRight, UserRound, UsersRound, type LucideIcon,
 } from 'lucide-react'
 import { Logo } from '@/components/layout/logo'
@@ -16,7 +16,7 @@ import type { NavIcon, NavSection } from '@/lib/espace-nav'
 const ICONS: Record<NavIcon, LucideIcon> = {
   dashboard: LayoutDashboard, bell: Bell, applications: FileText, saved: BookmarkCheck, profile: UserRound, interviews: CalendarDays,
   experiences: BriefcaseBusiness, education: GraduationCap, skills: Sparkles, documents: BookOpen, settings: Settings, security: ShieldCheck, organization: Building2, plus: Plus, invitations: MailOpen,
-  users: UsersRound, verification: BadgeCheck, reports: Flag, switches: ToggleRight, audit: ScrollText, admin: ShieldCheck, moderation: ShieldAlert, map: MapPinned, trainings: GraduationCap, certificate: Award, teaching: Presentation, scanner: QrCode,
+  users: UsersRound, verification: BadgeCheck, reports: Flag, switches: ToggleRight, audit: ScrollText, admin: ShieldCheck, moderation: ShieldAlert, map: MapPinned, trainings: GraduationCap, certificate: Award, teaching: Presentation, scanner: QrCode, missions: ClipboardList, contracts: FileSignature, quotes: FileText, provider: Wrench, disputes: Scale,
 }
 
 const link = 'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-primary aria-[current=page]:bg-secondary aria-[current=page]:font-semibold aria-[current=page]:text-primary'

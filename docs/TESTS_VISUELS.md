@@ -206,6 +206,55 @@ Compte admin (double authentification obligatoire) :
 - [ ] Villes et quartiers : ajouter une cité (ex. Mbanza-Ngungu, Kongo-Central), une commune, des quartiers (un par ligne, doublons ignorés), corriger un nom ; la nouvelle ville apparaît dans les formulaires (cache d'1 h côté site)
 - [ ] Journal d'audit : chaque action ci-dessus y figure avec son auteur et son motif
 
+## 9 bis. Services — missions, devis, contrats, litiges
+
+Préparation : Administration → Fonctionnalités → ouvrir « Services » (et « IA : aide à la rédaction des missions / des devis » pour tester l'assistant). Trois comptes : un client (particulier), un prestataire, un recruteur d'entreprise.
+
+Compte prestataire :
+- [ ] Menu PRESTATIONS → « Proposer mes services » : présentation, 1 à 5 domaines, ville → commune, rayon, tarif, disponibilité → le menu devient « Missions pour moi / Mes devis / Mon profil prestataire / Pointer mon arrivée »
+- [ ] Ajouter deux réalisations avec photo ; elles apparaissent sur `/services/prestataires/<EDL-ID>`
+- [ ] Décocher « Apparaître dans l'annuaire » → absent de `/services/prestataires`
+
+Compte client :
+- [ ] `/services` : domaines avec compteurs, missions récentes, « Comment ça marche »
+- [ ] Publier une mission : catégorie, description (assistant IA si ouvert), budget forfait 300–600 USD, sur place à Kinshasa → commune, adresse précise, pièce jointe PDF → enregistrée en brouillon, puis « Publier »
+- [ ] La page publique de la mission montre la commune et la ville, jamais l'adresse ; la mission apparaît dans `/services/missions` (filtres catégorie, urgent, tri)
+- [ ] Prestataires suggérés : correspondance expliquée ; « Inviter » → le prestataire reçoit l'invitation (cloche + « Missions pour moi »)
+- [ ] Mission « sur invitation » : invisible dans la recherche, visible des seuls invités
+
+Compte prestataire :
+- [ ] Ouvrir la mission → « Proposer un devis » : prix 500, délai 10 jours, démarche, deux jalons (300 + 200) ; total faux → message clair ; assistant IA si ouvert
+- [ ] « Mes devis » : statut « Envoyé », modifier, retirer
+- [ ] Un membre de l'entreprise qui publie la mission ne peut pas y répondre (message « publiée par vous ou votre organisation »)
+
+Compte client :
+- [ ] « Mes missions » → la mission : devis comparables (le moins cher, le plus rapide), détail, correspondance, présélection, écarter avec motif (le prestataire est prévenu)
+- [ ] Accepter un devis : conditions affichées, case à cocher obligatoire → contrat « En attente de signature » ; pas encore d'adresse ni de téléphone partagés
+
+Compte prestataire :
+- [ ] Contrat : relire, cocher, signer → « En cours » ; l'adresse, la position et le téléphone du client apparaissent ; les autres devis sont écartés et leurs auteurs prévenus
+- [ ] (Autre essai) Refuser le contrat → la mission redevient ouverte
+
+Pendant le contrat :
+- [ ] Client : afficher le QR de pointage ; prestataire : « Pointer mon arrivée », cocher « Joindre ma position » → arrivée enregistrée, distance affichée, client prévenu
+- [ ] Messagerie : messages et fichiers ; les événements (signature, livraison…) s'y inscrivent
+- [ ] Prestataire : « Livrer ce jalon » avec photo et lien ; client : « Demander des corrections » (motif de 15 caractères au moins) ; prestataire : livrer les corrections ; client : « Valider »
+- [ ] Client : « Déclarer le règlement » (Mobile Money, référence) ; prestataire : « Confirmer la réception » ; totaux déclarés / confirmés à jour
+- [ ] Dernier jalon validé → contrat « Terminé », mission « Terminée »
+- [ ] Avis : le premier avis reste « en attente de publication » ; dès que l'autre partie note, les deux paraissent ; note visible sur la page du prestataire
+
+Litiges (sur un autre contrat en cours) :
+- [ ] Client : « Ouvrir un litige » (motif, faits, solution souhaitée, preuve) → contrat « En litige », livrer et valider deviennent impossibles, le prestataire est prévenu
+- [ ] Prestataire : répondre dans le litige avec une pièce jointe
+- [ ] Modérateur : Administration → Litiges → le litige : preuves (livraisons, messages, pointages), « Prendre en médiation », message aux deux parties, « Rendre la décision » (motivation de 30 caractères au moins) → les deux parties reçoivent la décision ; le contrat reprend, se termine ou s'annule selon le choix
+- [ ] Un agent financier ne voit pas les litiges ; un compte sans lien avec le contrat reçoit « introuvable »
+
+Administration :
+- [ ] Tableau de bord : blocs Missions ouvertes, Contrats de prestation, Litiges en cours
+- [ ] Missions et catégories : une mission demandant des « frais de dossier » aux prestataires est marquée « Risque élevé » ; suspendre (motif) → disparaît de la recherche, le client est prévenu ; rétablir
+- [ ] Catégories : ajouter, renommer, changer l'icône, masquer
+- [ ] Fermer « Services » : menus SERVICES et PRESTATIONS absents, `/services` redevient la page de présentation
+
 ## 10. Notifications et interrupteurs fermés
 
 - [ ] Cloche : compteur, liste, lu / non lu, liens vers la bonne page (candidature, entretien, formation)

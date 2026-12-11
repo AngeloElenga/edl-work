@@ -5,6 +5,7 @@ export type AdminOverview = {
   applications: { total: number; this_week: number; hired: number; success_rate: number }
   interviews: { upcoming: number; completed: number; no_show: number }
   trainings: { published: number; suspended: number; enrollments: number; enrollments_this_week: number; completed: number; certificates: number }
+  services?: { open_missions: number; missions_this_week: number; quotes_this_week: number; active_contracts: number; completed_contracts: number; providers: number; open_disputes: number; dispute_rate: number; contracted_by_currency: Record<string, number> }
   moderation: { open_reports: number }
   generated_at: string
 }

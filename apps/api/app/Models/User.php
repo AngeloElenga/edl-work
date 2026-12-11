@@ -246,6 +246,17 @@ class User extends Authenticatable
             ->exists();
     }
 
+    public function providerProfile(): HasOne
+    {
+        return $this->hasOne(ProviderProfile::class);
+    }
+
+    /** Propose ses services : profil Prestataire, hors équipe EDL. */
+    public function provides(): bool
+    {
+        return ! $this->isStaff() && $this->hasRole(PlatformRole::Provider->value);
+    }
+
     /** Recherche d'emploi : comptes personnels qui ne recrutent pas. */
     public function canSeekJobs(): bool
     {

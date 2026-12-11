@@ -23,6 +23,7 @@ enum Permission: string
     case GeoManage = 'geo.manage';
     case FeaturesManage = 'features.manage';
     case OrganizationsManage = 'organizations.manage';
+    case DisputesHandle = 'disputes.handle';
 
     /** @return array<string, list<self>> rôle => permissions */
     public static function matrix(): array
@@ -30,7 +31,7 @@ enum Permission: string
         return [
             PlatformRole::Admin->value => self::cases(),
             PlatformRole::Moderator->value => [
-                self::UsersView, self::JobsModerate, self::ContentModerate, self::ReportsHandle,
+                self::UsersView, self::JobsModerate, self::ContentModerate, self::ReportsHandle, self::DisputesHandle,
             ],
             PlatformRole::VerificationAgent->value => [
                 self::UsersView, self::IdentityVerify, self::OrganizationsVerify,

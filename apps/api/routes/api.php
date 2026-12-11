@@ -38,6 +38,7 @@ use App\Http\Controllers\Api\V1\Me\SkillController;
 use App\Http\Controllers\Api\V1\MeController;
 use App\Http\Controllers\Api\V1\PublicProfileController;
 use App\Http\Controllers\Api\V1\Trainings;
+use App\Http\Controllers\Api\V1\Marketplace;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -119,6 +120,16 @@ Route::prefix('v1')->name('v1.')->group(function () {
     });
 
     // Vérification publique d'une attestation (toujours possible, même si les formations sont fermées).
+    // Services (cahier §C) : partie publique
+    Route::middleware('feature:services')->group(function () {
+        Route::get('service-categories', [Marketplace\CatalogController::class, 'categories'])->name('service-categories.index');
+        Route::get('missions', [Marketplace\CatalogController::class, 'missions'])->name('missions.index');
+        Route::get('missions/{mission}', [Marketplace\CatalogController::class, 'mission'])->where('mission', '[a-z0-9\-]+')->name('missions.show');
+        Route::get('providers', [Marketplace\CatalogController::class, 'providers'])->name('providers.index');
+        Route::get('providers/{edlId}', [Marketplace\CatalogController::class, 'provider'])->where('edlId', '[A-Za-z0-9\-]{8,20}')->name('providers.show');
+        Route::get('providers/{edlId}/reviews', [Marketplace\CatalogController::class, 'providerReviews'])->where('edlId', '[A-Za-z0-9\-]{8,20}')->name('providers.reviews');
+    });
+
     Route::get('certificates/{code}', [Trainings\CertificateController::class, 'verify'])->where('code', '[A-Za-z0-9\-]{8,20}')->middleware('throttle:60,1')->name('certificates.verify');
 
     // Annuaire public des organisations
@@ -322,6 +333,77 @@ Route::prefix('v1')->name('v1.')->group(function () {
             Route::post('manage/certificates/{code}/revoke', [Trainings\LearnerManageController::class, 'revokeCertificate'])->where('code', '[A-Za-z0-9\-]{8,20}')->name('manage.certificates.revoke');
         });
 
+        // Services (cahier §C) : prestataires, clients, contrats, litiges
+        Route::middleware('feature:services')->group(function () {
+            Route::get('me/provider-profile', [Marketplace\ProviderProfileController::class, 'show'])->name('me.provider-profile.show');
+            Route::put('me/provider-profile', [Marketplace\ProviderProfileController::class, 'update'])->name('me.provider-profile.update');
+            Route::post('me/provider-profile/portfolio', [Marketplace\ProviderProfileController::class, 'storePortfolio'])->name('me.portfolio.store');
+            Route::post('me/provider-profile/portfolio/{item}', [Marketplace\ProviderProfileController::class, 'updatePortfolio'])->whereNumber('item')->name('me.portfolio.update');
+            Route::delete('me/provider-profile/portfolio/{item}', [Marketplace\ProviderProfileController::class, 'destroyPortfolio'])->whereNumber('item')->name('me.portfolio.destroy');
+            Route::get('me/mission-suggestions', [Marketplace\ProviderProfileController::class, 'suggestions'])->middleware('feature:service_matching')->name('me.mission-suggestions');
+            Route::get('me/mission-invitations', [Marketplace\ProviderProfileController::class, 'invitations'])->name('me.mission-invitations');
+
+            Route::get('missions/{mission}/attachments/{attachment}', [Marketplace\CatalogController::class, 'attachment'])->whereUuid('mission')->whereNumber('attachment')->name('missions.attachments.download');
+            Route::post('missions/{mission}/quotes', [Marketplace\QuoteController::class, 'store'])->whereUuid('mission')->middleware('throttle:20,1')->name('missions.quotes.store');
+            Route::post('missions/{mission}/ai-quote', [Marketplace\QuoteController::class, 'aiDraft'])->whereUuid('mission')->middleware(['feature:ai_quote_assistant', 'throttle:10,1'])->name('missions.ai-quote');
+            Route::get('me/quotes', [Marketplace\QuoteController::class, 'mine'])->name('me.quotes.index');
+            Route::prefix('quotes/{quote:public_id}')->name('quotes.')->group(function () {
+                Route::get('/', [Marketplace\QuoteController::class, 'show'])->name('show');
+                Route::put('/', [Marketplace\QuoteController::class, 'update'])->name('update');
+                Route::post('withdraw', [Marketplace\QuoteController::class, 'withdraw'])->name('withdraw');
+                Route::post('shortlist', [Marketplace\QuoteController::class, 'shortlist'])->name('shortlist');
+                Route::post('reject', [Marketplace\QuoteController::class, 'reject'])->name('reject');
+                Route::post('accept', [Marketplace\QuoteController::class, 'accept'])->name('accept');
+            });
+
+            Route::get('me/missions', [Marketplace\MissionManageController::class, 'index'])->name('me.missions.index');
+            Route::post('me/missions', [Marketplace\MissionManageController::class, 'store'])->middleware('throttle:20,1')->name('me.missions.store');
+            Route::post('me/missions/ai-draft', [Marketplace\MissionManageController::class, 'aiDraft'])->middleware(['feature:ai_mission_writing', 'throttle:10,1'])->name('me.missions.ai-draft');
+            Route::prefix('manage/missions/{mission:public_id}')->name('manage.missions.')->group(function () {
+                Route::get('/', [Marketplace\MissionManageController::class, 'show'])->name('show');
+                Route::put('/', [Marketplace\MissionManageController::class, 'update'])->name('update');
+                Route::delete('/', [Marketplace\MissionManageController::class, 'destroy'])->name('destroy');
+                Route::post('publish', [Marketplace\MissionManageController::class, 'publish'])->name('publish');
+                Route::post('close', [Marketplace\MissionManageController::class, 'close'])->name('close');
+                Route::post('cancel', [Marketplace\MissionManageController::class, 'cancel'])->name('cancel');
+                Route::post('attachments', [Marketplace\MissionManageController::class, 'attach'])->name('attachments.store');
+                Route::delete('attachments/{attachment}', [Marketplace\MissionManageController::class, 'detach'])->whereNumber('attachment')->name('attachments.destroy');
+                Route::post('invitations', [Marketplace\MissionManageController::class, 'invite'])->middleware('throttle:30,1')->name('invite');
+                Route::get('quotes', [Marketplace\MissionManageController::class, 'quotes'])->name('quotes');
+                Route::get('suggested-providers', [Marketplace\MissionManageController::class, 'suggestedProviders'])->middleware('feature:service_matching')->name('suggested-providers');
+            });
+
+            Route::get('me/contracts', [Marketplace\ContractController::class, 'index'])->name('me.contracts.index');
+            Route::post('contracts/check-in', [Marketplace\ContractController::class, 'checkIn'])->middleware(['feature:mission_qr_checkin', 'throttle:auth-verify'])->name('contracts.check-in');
+            Route::prefix('contracts/{contract:public_id}')->name('contracts.')->group(function () {
+                Route::get('/', [Marketplace\ContractController::class, 'show'])->name('show');
+                Route::post('sign', [Marketplace\ContractController::class, 'sign'])->name('sign');
+                Route::post('release', [Marketplace\ContractController::class, 'release'])->name('release');
+                Route::post('cancel', [Marketplace\ContractController::class, 'cancel'])->name('cancel');
+                Route::get('messages', [Marketplace\ContractController::class, 'messages'])->name('messages');
+                Route::post('messages', [Marketplace\ContractController::class, 'postMessage'])->middleware('throttle:60,1')->name('messages.store');
+                Route::get('messages/{message}/file', [Marketplace\ContractController::class, 'messageFile'])->whereNumber('message')->name('messages.file');
+                Route::get('qr', [Marketplace\ContractController::class, 'qr'])->middleware('feature:mission_qr_checkin')->name('qr');
+                Route::post('review', [Marketplace\ContractController::class, 'review'])->name('review');
+                Route::get('dispute', [Marketplace\DisputeController::class, 'show'])->name('dispute');
+                Route::post('disputes', [Marketplace\DisputeController::class, 'store'])->middleware('throttle:10,1')->name('disputes.store');
+            });
+            Route::prefix('milestones/{milestone:public_id}')->name('milestones.')->group(function () {
+                Route::post('start', [Marketplace\ContractController::class, 'start'])->name('start');
+                Route::post('deliver', [Marketplace\ContractController::class, 'deliver'])->middleware('throttle:20,1')->name('deliver');
+                Route::post('approve', [Marketplace\ContractController::class, 'approve'])->name('approve');
+                Route::post('revision', [Marketplace\ContractController::class, 'requestRevision'])->name('revision');
+                Route::post('payment-declared', [Marketplace\ContractController::class, 'declarePayment'])->name('payment-declared');
+                Route::post('payment-confirmed', [Marketplace\ContractController::class, 'confirmPayment'])->name('payment-confirmed');
+            });
+            Route::get('deliverable-files/{file}', [Marketplace\ContractController::class, 'deliverableFile'])->whereNumber('file')->name('deliverable-files.download');
+            Route::prefix('disputes/{dispute:public_id}')->name('disputes.')->group(function () {
+                Route::post('messages', [Marketplace\DisputeController::class, 'message'])->middleware('throttle:30,1')->name('messages');
+                Route::post('withdraw', [Marketplace\DisputeController::class, 'withdraw'])->name('withdraw');
+                Route::get('messages/{message}/file', [Marketplace\DisputeController::class, 'file'])->whereNumber('message')->name('file');
+            });
+        });
+
         // Gestion d'une organisation par ses membres (identifiant public UUID)
         Route::post('organizations', [OrganizationController::class, 'store'])->name('organizations.store');
         Route::prefix('organizations/{organization:public_id}')->name('organizations.')->group(function () {
@@ -402,6 +484,28 @@ Route::prefix('v1')->name('v1.')->group(function () {
             Route::post('courses/{course:public_id}/suspend', [Admin\CourseAdminController::class, 'suspend'])->name('courses.suspend');
             Route::post('courses/{course:public_id}/restore', [Admin\CourseAdminController::class, 'restore'])->name('courses.restore');
             Route::post('course-reviews/{review}/visibility', [Admin\CourseAdminController::class, 'hideReview'])->whereNumber('review')->name('course-reviews.visibility');
+        });
+
+        // Services : modération des missions et des avis, catégories
+        Route::middleware('can:content.moderate')->group(function () {
+            Route::get('missions', [Admin\MarketplaceAdminController::class, 'missions'])->name('missions.index');
+            Route::post('missions/{mission:public_id}/suspend', [Admin\MarketplaceAdminController::class, 'suspend'])->name('missions.suspend');
+            Route::post('missions/{mission:public_id}/restore', [Admin\MarketplaceAdminController::class, 'restore'])->name('missions.restore');
+            Route::post('service-reviews/{review}/visibility', [Admin\MarketplaceAdminController::class, 'hideReview'])->whereNumber('review')->name('service-reviews.visibility');
+            Route::get('service-categories', [Admin\MarketplaceAdminController::class, 'categories'])->name('service-categories.index');
+            Route::post('service-categories', [Admin\MarketplaceAdminController::class, 'storeCategory'])->name('service-categories.store');
+            Route::put('service-categories/{category}', [Admin\MarketplaceAdminController::class, 'updateCategory'])->whereNumber('category')->name('service-categories.update');
+        });
+
+        // Services : médiation des litiges
+        Route::middleware('can:disputes.handle')->prefix('disputes')->name('disputes.')->group(function () {
+            Route::get('/', [Admin\MarketplaceAdminController::class, 'disputes'])->name('index');
+            Route::get('{dispute:public_id}', [Admin\MarketplaceAdminController::class, 'dispute'])->name('show');
+            Route::post('{dispute:public_id}/take', [Admin\MarketplaceAdminController::class, 'take'])->name('take');
+            Route::post('{dispute:public_id}/messages', [Admin\MarketplaceAdminController::class, 'message'])->name('messages');
+            Route::post('{dispute:public_id}/resolve', [Admin\MarketplaceAdminController::class, 'resolve'])->name('resolve');
+            Route::get('deliverable-files/{file}', [Admin\MarketplaceAdminController::class, 'deliverableFile'])->whereNumber('file')->name('deliverable-files');
+            Route::get('{dispute:public_id}/contract-messages/{message}/file', [Admin\MarketplaceAdminController::class, 'contractMessageFile'])->whereNumber('message')->name('contract-message-file');
         });
 
         Route::middleware('can:organizations.manage')->prefix('organizations/{organization:public_id}')->name('organizations.')->group(function () {

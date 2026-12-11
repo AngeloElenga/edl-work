@@ -4,7 +4,7 @@ import type { CurrentUser, FeatureMap, MyOrganization } from '@/lib/types/user'
  * Nom d'icône (et non le composant) : le menu est construit côté serveur puis
  * transmis à un composant client, qui ne peut recevoir que des données simples.
  */
-export type NavIcon = 'dashboard' | 'bell' | 'applications' | 'saved' | 'profile' | 'interviews' | 'experiences' | 'education' | 'skills' | 'documents' | 'settings' | 'security' | 'organization' | 'plus' | 'invitations' | 'users' | 'verification' | 'reports' | 'switches' | 'audit' | 'admin' | 'moderation' | 'map' | 'trainings' | 'certificate' | 'teaching' | 'scanner'
+export type NavIcon = 'dashboard' | 'bell' | 'applications' | 'saved' | 'profile' | 'interviews' | 'experiences' | 'education' | 'skills' | 'documents' | 'settings' | 'security' | 'organization' | 'plus' | 'invitations' | 'users' | 'verification' | 'reports' | 'switches' | 'audit' | 'admin' | 'moderation' | 'map' | 'trainings' | 'certificate' | 'teaching' | 'scanner' | 'missions' | 'contracts' | 'quotes' | 'provider' | 'disputes'
 
 export type NavItem = { href: string; label: string; icon: NavIcon; exact?: boolean }
 export type NavSection = { title: string; items: NavItem[] }
@@ -81,6 +81,30 @@ export function buildEspaceNav(user: CurrentUser, features: FeatureMap, organiza
     })
   }
 
+  if (features.services) {
+    // Côté client : tout compte personnel peut confier une mission (pour lui ou pour son organisation).
+    sections.push({
+      title: 'SERVICES',
+      items: [
+        { href: '/espace/missions', label: 'Mes missions', icon: 'missions' },
+        { href: '/espace/missions/nouvelle', label: 'Publier une mission', icon: 'plus' },
+        { href: '/espace/contrats', label: 'Mes contrats', icon: 'contracts' },
+      ],
+    })
+    // Côté prestataire : profil Prestataire, ou invitation à le créer.
+    sections.push({
+      title: 'PRESTATIONS',
+      items: user.capabilities.provide
+        ? [
+            { href: '/espace/prestations', label: 'Missions pour moi', icon: 'missions', exact: true },
+            { href: '/espace/prestations/devis', label: 'Mes devis', icon: 'quotes' },
+            { href: '/espace/prestations/profil', label: 'Mon profil prestataire', icon: 'provider' },
+            { href: '/espace/prestations/pointage', label: 'Pointer mon arrivée', icon: 'scanner' },
+          ]
+        : [{ href: '/espace/prestations/profil', label: 'Proposer mes services', icon: 'provider' }],
+    })
+  }
+
   if (recruiter) {
     sections.push({
       title: 'MES ORGANISATIONS',
@@ -120,6 +144,8 @@ export function buildAdminNav(user: CurrentUser): NavSection[] {
   const settings: NavItem[] = []
   if (can('geo.manage')) settings.push({ href: '/admin/geographie', label: 'Villes et quartiers', icon: 'map' })
   if (can('content.moderate')) items.push({ href: '/admin/formations', label: 'Formations', icon: 'trainings' })
+  if (can('content.moderate')) items.push({ href: '/admin/services', label: 'Missions et catégories', icon: 'missions' })
+  if (can('disputes.handle')) items.push({ href: '/admin/litiges', label: 'Litiges', icon: 'disputes' })
   if (can('features.manage')) settings.push({ href: '/admin/fonctionnalites', label: 'Fonctionnalités', icon: 'switches' })
   if (can('audit.view')) settings.push({ href: '/admin/journal', label: 'Journal d’audit', icon: 'audit' })
 

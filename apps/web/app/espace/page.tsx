@@ -1,13 +1,16 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { ArrowRight, Bell, Bookmark, BriefcaseBusiness, Building2, CalendarDays, Clock3, FileText, PartyPopper, Presentation } from 'lucide-react'
+import { ArrowRight, Bell, Bookmark, BriefcaseBusiness, Building2, CalendarDays, Clock3, FileText, PartyPopper, Presentation, Wrench } from 'lucide-react'
 import { ApplicationStatusBadge } from '@/components/espace/application-status-badge'
 import { JobCard } from '@/components/jobs/job-card'
 import { Alert } from '@/components/ui/alert'
-import { formatDateTime, formatRelative, initials } from '@/lib/format'
+import { formatDateTime, formatMoney, formatRelative, initials } from '@/lib/format'
+import { Badge } from '@/components/ui/badge'
 import { serverApi, serverData } from '@/lib/server/api'
 import { ProgressBar } from '@/components/trainings/progress-bar'
 import type { Enrollment, ManagedCourse } from '@/lib/types/trainings'
+import type { ContractCard } from '@/lib/types/services'
+import { CONTRACT_TONES } from '@/lib/services'
 import { roleAtLeast } from '@/lib/organizations'
 import { redirect } from 'next/navigation'
 import { OrganizationLogo } from '@/components/jobs/organization-logo'
@@ -40,9 +43,10 @@ export default async function EspacePage({ searchParams }: { searchParams: Promi
   ])
   const suggestions = candidate && features.ai_matching ? await serverData<{ job: Job; match: Match }[]>('/me/job-suggestions') : null
   const recruiter = user.capabilities.recruit || (organizations?.length ?? 0) > 0
-  const [trainings, teaching] = await Promise.all([
+  const [trainings, teaching, contracts] = await Promise.all([
     features.trainings ? serverApi<Paginated<Enrollment>>('/me/enrollments?state=active') : null,
     teacher ? serverApi<Paginated<ManagedCourse>>('/me/teaching') : null,
+    features.services ? serverApi<Paginated<ContractCard>>('/me/contracts?state=active') : null,
   ])
   const hiring = (organizations ?? []).filter((organization) => organization.type !== 'training_organization' && roleAtLeast(organization.my_role, 'recruiter'))
 
@@ -68,6 +72,8 @@ export default async function EspacePage({ searchParams }: { searchParams: Promi
         <div className="flex flex-wrap gap-2">
           {recruiter && features.jobs && (hiring.length > 0 || !organizations?.length) && <Link href={hiring.length ? `/espace/organisations/${hiring[0].id}/offres/nouvelle` : '/espace/organisations/nouvelle'} className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-3 text-sm font-semibold hover:bg-muted"><Building2 size={16} /> {hiring.length ? 'Publier une offre' : 'Créer mon organisation'}</Link>}
           {teacher && <Link href="/espace/enseignement" className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-3 text-sm font-semibold hover:bg-muted"><Presentation size={16} /> Mes formations animées</Link>}
+          {features.services && <Link href="/espace/missions/nouvelle" className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-3 text-sm font-semibold hover:bg-muted"><Wrench size={16} /> Confier une mission</Link>}
+          {features.services && user.capabilities.provide && <Link href="/espace/prestations" className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-3 text-sm font-semibold hover:bg-muted"><BriefcaseBusiness size={16} /> Missions pour moi</Link>}
           {candidate && <Link href="/emplois" className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-3 text-sm font-semibold text-primary-foreground hover:opacity-90"><BriefcaseBusiness size={16} /> Explorer les emplois</Link>}
         </div>
       </div>
@@ -91,6 +97,26 @@ export default async function EspacePage({ searchParams }: { searchParams: Promi
           ) : (
             <p className="mt-4 text-sm text-muted-foreground">Créez votre organisation pour publier des offres, ou acceptez l’invitation d’une organisation. <Link href="/espace/organisations/nouvelle" className="font-semibold text-primary">Créer mon organisation</Link></p>
           )}
+        </section>
+      )}
+
+      {features.services && (contracts?.data.length ?? 0) > 0 && (
+        <section className="mt-7 rounded-xl border border-border bg-card p-5 sm:p-6">
+          <div className="flex items-start justify-between gap-3">
+            <div><h2 className="text-lg font-bold">Contrats en cours</h2><p className="mt-1 text-sm text-muted-foreground">Missions confiées et missions réalisées.</p></div>
+            <Link href="/espace/contrats" className="shrink-0 text-sm font-semibold text-primary">Tout voir</Link>
+          </div>
+          <div className="mt-5 grid gap-3 md:grid-cols-2">
+            {contracts!.data.slice(0, 4).map((contract) => (
+              <Link key={contract.id} href={`/espace/contrats/${contract.id}`} className="rounded-lg border border-border p-4 hover:bg-muted/60">
+                <span className="flex flex-wrap items-center gap-2"><Badge tone={CONTRACT_TONES[contract.status]}>{contract.status_label}</Badge><span className="text-xs text-muted-foreground">{contract.role === 'client' ? 'Client' : 'Prestataire'}</span></span>
+                <span className="mt-2 block truncate text-sm font-bold">{contract.title}</span>
+                <span className="mt-1 block text-xs text-muted-foreground">{formatMoney(contract.amount, contract.currency)} · {contract.progress.approved}/{contract.progress.total} jalon(s) validé(s)</span>
+                {contract.status === 'pending_signature' && contract.role === 'provider' && <span className="mt-2 block text-xs font-semibold text-primary">À signer</span>}
+                {contract.role === 'client' && contract.progress.awaiting_review > 0 && <span className="mt-2 block text-xs font-semibold text-primary">{contract.progress.awaiting_review} livraison(s) à vérifier</span>}
+              </Link>
+            ))}
+          </div>
         </section>
       )}
 
@@ -209,7 +235,7 @@ export default async function EspacePage({ searchParams }: { searchParams: Promi
       {!candidate && !recruiter && !teacher && !trainings?.data.length && (
         <section className="mt-7 rounded-xl border border-border bg-card p-6">
           <h2 className="text-lg font-bold">Que voulez-vous faire ?</h2>
-          <p className="mt-2 text-sm text-muted-foreground">Choisissez vos profils : « Candidat » pour postuler aux offres, « Recruteur » pour en publier, « Formateur » pour enseigner, « Apprenant » pour suivre des formations.</p>
+          <p className="mt-2 text-sm text-muted-foreground">Choisissez vos profils : « Candidat » pour postuler aux offres, « Recruteur » pour en publier, « Formateur » pour enseigner, « Apprenant » pour suivre des formations, « Prestataire » pour répondre aux missions.</p>
           <div className="mt-4 flex flex-wrap gap-4">
             <Link href="/espace/parametres#profils" className="inline-flex text-sm font-semibold text-primary">Choisir mes profils →</Link>
             {features.trainings && <Link href="/formations" className="inline-flex text-sm font-semibold text-primary">Parcourir les formations →</Link>}

@@ -18,18 +18,34 @@ declare global {
  * Scanne le QR de présence du candidat avec la caméra.
  * Utilise le détecteur du navigateur quand il existe (Chrome Android), sinon jsQR (iPhone…).
  */
-export function QrScanner({ mode = 'interview' }: { mode?: 'interview' | 'session' }) {
+export function QrScanner({ mode = 'interview' }: { mode?: 'interview' | 'session' | 'mission' }) {
   const video = React.useRef<HTMLVideoElement>(null)
   const canvas = React.useRef<HTMLCanvasElement>(null)
   const busy = React.useRef(false)
   const [active, setActive] = React.useState(false)
   const [cameraError, setCameraError] = React.useState<string | null>(null)
   const [result, setResult] = React.useState<Result | null>(null)
+  // Mission : position jointe au pointage seulement si le prestataire l'accepte, au moment du scan.
+  const [withPosition, setWithPosition] = React.useState(false)
+  const position = React.useRef<{ latitude: number; longitude: number } | null>(null)
+
+  React.useEffect(() => {
+    if (mode !== 'mission' || !withPosition || !navigator.geolocation) { position.current = null; return }
+    const watch = navigator.geolocation.watchPosition(
+      ({ coords }) => { position.current = { latitude: Number(coords.latitude.toFixed(6)), longitude: Number(coords.longitude.toFixed(6)) } },
+      () => { position.current = null },
+      { enableHighAccuracy: true, maximumAge: 30_000, timeout: 20_000 },
+    )
+    return () => navigator.geolocation.clearWatch(watch)
+  }, [mode, withPosition])
 
   const checkIn = React.useCallback(async (token: string) => {
     busy.current = true
     try {
-      if (mode === 'session') {
+      if (mode === 'mission') {
+        const body = await api.post<{ data: { title: string; distance_m: number | null } }>('/contracts/check-in', { token, ...(position.current ?? {}) })
+        setResult({ ok: true, title: 'Arrivée enregistrée.', detail: body.data.title + (body.data.distance_m !== null ? ` · à environ ${body.data.distance_m} m du lieu indiqué` : '') })
+      } else if (mode === 'session') {
         const body = await api.post<{ data: { full_name: string; edl_id: string } }>('/manage/sessions/check-in', { token })
         setResult({ ok: true, title: `${body.data.full_name} est présent(e).`, detail: body.data.edl_id })
       } else {
@@ -112,6 +128,12 @@ export function QrScanner({ mode = 'interview' }: { mode?: 'interview' | 'sessio
           ? <button type="button" onClick={() => setActive(false)} className="rounded-lg border border-border px-4 py-3 text-sm font-semibold hover:bg-muted">Arrêter la caméra</button>
           : <button type="button" onClick={start} className={primaryButton}>Démarrer la caméra</button>}
       </div>
+      {mode === 'mission' && (
+        <label className="mt-4 flex items-start gap-3 text-sm">
+          <input type="checkbox" checked={withPosition} onChange={(e) => setWithPosition(e.target.checked)} className="mt-0.5 size-4 accent-primary" />
+          <span>Joindre ma position à ce pointage <span className="block text-xs text-muted-foreground">Facultatif. Elle est enregistrée une seule fois, au moment du scan, et sert de preuve de présence en cas de désaccord. Aucun suivi.</span></span>
+        </label>
+      )}
       {cameraError && <p role="alert" className="mt-3 text-sm text-destructive">{cameraError}</p>}
       {result && (
         <div role="status" className={`mt-4 flex items-start gap-3 rounded-xl border p-4 ${result.ok ? 'border-emerald-600/25 bg-emerald-50 text-emerald-900 dark:bg-emerald-500/10 dark:text-emerald-200' : 'border-destructive/25 bg-destructive/5 text-destructive'}`}>

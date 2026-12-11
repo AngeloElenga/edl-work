@@ -16,6 +16,7 @@ class DatabaseSeeder extends Seeder
             KinshasaQuartiersSeeder::class,
             JobCategorySeeder::class,
             CourseCategorySeeder::class,
+            ServiceCategorySeeder::class,
         ]);
 
         // Comptes de développement uniquement.

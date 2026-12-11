@@ -12,3 +12,6 @@ Artisan::command('inspire', function () {
 
 // Rappels de séance de formation (24 h avant).
 \Illuminate\Support\Facades\Schedule::command('trainings:remind')->everyFifteenMinutes()->withoutOverlapping();
+
+// Services : livraisons à valider, jalons dus, publication des avis (chaque matin).
+\Illuminate\Support\Facades\Schedule::command('services:remind')->dailyAt('07:40')->timezone('Africa/Kinshasa')->withoutOverlapping();

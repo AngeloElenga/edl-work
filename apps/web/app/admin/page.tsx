@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { BadgeCheck, BriefcaseBusiness, CalendarDays, FileText, Flag, UsersRound, GraduationCap } from 'lucide-react'
+import { BadgeCheck, BriefcaseBusiness, CalendarDays, FileSignature, FileText, Flag, GraduationCap, Scale, UsersRound, Wrench } from 'lucide-react'
 import { PageHeader } from '@/components/espace/page-header'
 import { Alert } from '@/components/ui/alert'
 import { formatDateTime } from '@/lib/format'
@@ -20,6 +20,11 @@ export default async function AdminDashboardPage() {
     { title: 'Candidatures', icon: FileText, main: data.applications.total, lines: [`${data.applications.this_week} cette semaine`, `${data.applications.hired} recrutements`, `Taux d’aboutissement : ${data.applications.success_rate} %`] },
     { title: 'Entretiens', icon: CalendarDays, main: data.interviews.upcoming, lines: ['à venir', `${data.interviews.completed} effectués`, `${data.interviews.no_show} absences`] },
     { title: 'Formations publiées', icon: GraduationCap, href: '/admin/formations', main: data.trainings.published, lines: [`${data.trainings.enrollments} inscriptions (${data.trainings.enrollments_this_week} cette semaine)`, `${data.trainings.completed} formations terminées`, `${data.trainings.certificates} attestations valides`, `${data.trainings.suspended} suspendues`] },
+    ...(data.services ? [
+      { title: 'Missions ouvertes', icon: Wrench, href: '/admin/services', main: data.services.open_missions, lines: [`${data.services.missions_this_week} publiées cette semaine`, `${data.services.quotes_this_week} devis cette semaine`, `${data.services.providers} prestataires dans l’annuaire`] },
+      { title: 'Contrats de prestation', icon: FileSignature, main: data.services.active_contracts, lines: ['en cours', `${data.services.completed_contracts} terminés`, ...Object.entries(data.services.contracted_by_currency).map(([currency, total]) => `${total.toLocaleString('fr-FR')} ${currency} contractés`)] },
+      { title: 'Litiges en cours', icon: Scale, href: '/admin/litiges', main: data.services.open_disputes, lines: [`Taux de litige : ${data.services.dispute_rate} % des contrats démarrés`] },
+    ] : []),
     { title: 'Signalements ouverts', icon: Flag, href: '/admin/signalements', main: data.moderation.open_reports, lines: ['à traiter'] },
   ]
 

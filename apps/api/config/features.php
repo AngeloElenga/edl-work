@@ -28,7 +28,9 @@ return [
     'interview_qr_checkin' => ['default' => 'on', 'module' => 'emploi', 'label' => 'Check-in d’entretien par QR code'],
     'trainings' => ['default' => 'off', 'module' => 'formation', 'label' => 'Formations : catalogue, cours, séances, attestations'],
     'training_qr_attendance' => ['default' => 'on', 'module' => 'formation', 'label' => 'Présence aux séances par QR code'],
-    'services' => ['default' => 'off', 'module' => 'prestations', 'label' => 'Services : missions et devis'],
+    'services' => ['default' => 'off', 'module' => 'prestations', 'label' => 'Services : missions, devis, contrats et litiges'],
+    'service_matching' => ['default' => 'on', 'module' => 'prestations', 'label' => 'Correspondance missions ↔ prestataires expliquée'],
+    'mission_qr_checkin' => ['default' => 'on', 'module' => 'prestations', 'label' => 'Pointage du prestataire sur place par QR code'],
     'passport' => ['default' => 'off', 'module' => 'identité', 'label' => 'Passeport professionnel et CV intelligent'],
     'network' => ['default' => 'off', 'module' => 'réseau', 'label' => 'Réseau professionnel (publications, abonnements)'],
     'payments' => ['default' => 'off', 'module' => 'finances', 'label' => 'Paiements Mobile Money'],
@@ -49,6 +51,8 @@ return [
     'ai_application_summary' => ['default' => 'off', 'module' => 'ia', 'label' => 'IA : résumé des candidatures pour le recruteur'],
     'ai_moderation' => ['default' => 'off', 'module' => 'ia', 'label' => 'IA : aide à la modération'],
     'ai_course_assistant' => ['default' => 'off', 'module' => 'ia', 'label' => 'IA : aide à la création de quiz'],
+    'ai_mission_writing' => ['default' => 'off', 'module' => 'ia', 'label' => 'IA : aide à la rédaction des missions'],
+    'ai_quote_assistant' => ['default' => 'off', 'module' => 'ia', 'label' => 'IA : aide à la rédaction des devis'],
     'ai_assistant' => ['default' => 'off', 'module' => 'ia', 'label' => 'IA : assistant de support'],
 
     // --- Canaux de notification ---

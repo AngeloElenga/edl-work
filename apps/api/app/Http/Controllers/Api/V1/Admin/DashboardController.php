@@ -74,8 +74,24 @@ class DashboardController extends Controller
                 'completed' => Enrollment::where('status', EnrollmentStatus::Completed->value)->count(),
                 'certificates' => Certificate::whereNull('revoked_at')->count(),
             ],
+            // Services (cahier §9 : indicateurs de sous-traitance).
+            'services' => [
+                'open_missions' => \App\Models\Mission::listed()->count(),
+                'missions_this_week' => \App\Models\Mission::where('published_at', '>=', $weekAgo)->count(),
+                'quotes_this_week' => \App\Models\Quote::where('created_at', '>=', $weekAgo)->count(),
+                'active_contracts' => \App\Models\Contract::whereIn('status', ['active', 'disputed'])->count(),
+                'completed_contracts' => \App\Models\Contract::where('status', 'completed')->count(),
+                'providers' => \App\Models\ProviderProfile::listed()->count(),
+                'open_disputes' => \App\Models\Dispute::whereIn('status', ['open', 'mediation'])->count(),
+                // Taux de litige : contrats ayant connu un litige parmi ceux qui ont démarré.
+                'dispute_rate' => ($started = \App\Models\Contract::whereNotNull('started_at')->count()) > 0
+                    ? round(\App\Models\Contract::whereNotNull('started_at')->has('disputes')->count() / $started * 100, 1) : 0.0,
+                'contracted_by_currency' => \App\Models\Contract::whereIn('status', ['active', 'disputed', 'completed'])
+                    ->selectRaw('currency, sum(amount) as total')->groupBy('currency')->pluck('total', 'currency')->map(fn ($v) => (int) $v),
+            ],
             'moderation' => [
                 'open_reports' => Report::where('status', ReportStatus::Open->value)->count(),
+                'missions_to_review' => \App\Models\Mission::where('status', 'open')->whereIn('review_risk', ['medium', 'high'])->count(),
             ],
             'generated_at' => now()->toIso8601String(),
         ]);

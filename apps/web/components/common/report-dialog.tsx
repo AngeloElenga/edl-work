@@ -21,7 +21,7 @@ const REASONS = [
   { value: 'other', label: 'Autre' },
 ]
 
-type Subject = { type: 'user' | 'organization' | 'job' | 'course'; id: string; label: string }
+type Subject = { type: 'user' | 'organization' | 'job' | 'course' | 'mission'; id: string; label: string }
 
 /** Signalement à l'équipe de modération, commun à toute l'application. La personne signalée ne connaît pas l'auteur. */
 export function ReportDialog({ open, onClose, subject }: { open: boolean; onClose: () => void; subject: Subject }) {

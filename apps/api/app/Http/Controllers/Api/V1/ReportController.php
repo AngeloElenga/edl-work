@@ -64,13 +64,14 @@ class ReportController extends Controller
         return ApiResponse::created(null, 'Merci. Votre signalement a été transmis à notre équipe.');
     }
 
-    private function findSubject(string $type, string $id): User|Organization|JobOffer|Course
+    private function findSubject(string $type, string $id): User|Organization|JobOffer|Course|\App\Models\Mission
     {
         $model = match ($type) {
             'user' => User::where('edl_id', strtoupper($id))->orWhere('public_id', $id)->first(),
             'organization' => Organization::where('public_id', $id)->orWhere('slug', $id)->first(),
             'job' => JobOffer::where('public_id', $id)->orWhere('slug', $id)->first(),
             'course' => Course::where('public_id', $id)->orWhere('slug', $id)->first(),
+            'mission' => \App\Models\Mission::where('public_id', $id)->orWhere('slug', $id)->first(),
         };
 
         return $model ?? throw new ApiException('Élément introuvable.', 'not_found', 404);
